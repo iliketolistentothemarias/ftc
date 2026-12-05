@@ -5,6 +5,8 @@ import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 /**
  * EVERY robot-specific number lives here. Change this file first.
  *
+ * The defaults match the goBILDA FTC StarterBot with Mecanum Wheels (2026-27), including
+ * the device names used in goBILDA's own example code, so the StarterBot needs no changes here.
  * Names must match the device names in your Driver Station robot configuration.
  * Anything marked TUNE has a reasonable default but should be measured on your robot.
  * Any device that is missing from the configuration is skipped (the code still runs),
@@ -16,10 +18,11 @@ public final class RobotConfig {
     // =====================================================================
     // Drivetrain (mecanum)
     // =====================================================================
-    public static String FRONT_LEFT = "frontLeftMotor";
-    public static String FRONT_RIGHT = "frontRightMotor";
-    public static String BACK_LEFT = "backLeftMotor";
-    public static String BACK_RIGHT = "backRightMotor";
+    // StarterBot: 4 x goBILDA 5203 312 rpm motors, 104 mm GripForce mecanum wheels (Strafer chassis)
+    public static String FRONT_LEFT = "left_front_drive";
+    public static String FRONT_RIGHT = "right_front_drive";
+    public static String BACK_LEFT = "left_back_drive";
+    public static String BACK_RIGHT = "right_back_drive";
     /** Run "Test: Drive Motors" first. If a wheel spins backward, flip its flag here. */
     public static boolean REVERSE_FRONT_LEFT = true;
     public static boolean REVERSE_BACK_LEFT = true;
@@ -37,7 +40,11 @@ public final class RobotConfig {
         /** No dead wheels: uses the 4 drive motor encoders, heading from the hub IMU. */
         DRIVE_ENCODERS_IMU
     }
-    /** Pick the one that matches your robot. DRIVE_ENCODERS_IMU works on any kit-bot. */
+    /**
+     * Pick the one that matches your robot. The StarterBot has no odometry pods, so it uses
+     * DRIVE_ENCODERS_IMU. If you add 2 goBILDA odometry pods, plug them into the 2 free motor
+     * encoder ports on the Expansion Hub and switch to TWO_DEAD_WHEELS_IMU (more accurate).
+     */
     public static OdometryMode ODOMETRY_MODE = OdometryMode.DRIVE_ENCODERS_IMU;
 
     // --- Drive-motor encoders (DRIVE_ENCODERS_IMU) ---
@@ -80,32 +87,40 @@ public final class RobotConfig {
     // =====================================================================
     // Intake
     // =====================================================================
+    // StarterBot: one intake motor + two continuous-rotation servos spinning the Gecko wheels.
     public static String INTAKE = "intake";
     public static boolean REVERSE_INTAKE = false;
+    public static String INTAKE_SERVO_LEFT = "left_intake_servo";
+    public static String INTAKE_SERVO_RIGHT = "right_intake_servo";
+    public static boolean REVERSE_INTAKE_SERVO_LEFT = false;
+    public static boolean REVERSE_INTAKE_SERVO_RIGHT = true;
     public static double INTAKE_POWER = 1.0;
     public static double OUTTAKE_POWER = -0.6;
-    /** Speed the intake runs while it pushes balls into the launcher. */
-    public static double TRANSFER_POWER = 0.8;
+    /** Intake speed while it pushes balls up to the launcher (goBILDA example adds 0.5). */
+    public static double TRANSFER_POWER = 0.5;
 
     // =====================================================================
-    // Launcher (flywheel + feeder gate). Only launching into an upward-facing CELL can TIP the HIVE (G417).
+    // Launcher (flywheel + windmill feeder). Only launching into an upward-facing CELL can TIP the HIVE (G417).
     // =====================================================================
-    public static String FLYWHEEL = "flywheel";
-    /** Second flywheel motor, if you have one. Leave as-is if not; it is skipped when missing. */
-    public static String FLYWHEEL_2 = "flywheel2";
+    // StarterBot: one launcher motor (5203 with the 1:1 conversion kit, 28 ticks/rev) and a
+    // continuous-rotation "windmill" servo that feeds balls into it.
+    public static String FLYWHEEL = "launcher";
+    /** Second launcher motor, if you add one. Skipped when it is not in the configuration. */
+    public static String FLYWHEEL_2 = "launcher2";
     public static boolean REVERSE_FLYWHEEL = false;
     public static boolean REVERSE_FLYWHEEL_2 = true;
-    /** goBILDA bare motor / 6000 rpm = 28 ticks/rev at the motor shaft. */
     public static double FLYWHEEL_TICKS_PER_REV = 28;
-    public static double LAUNCH_RPM = 3200;         // TUNE: find the speed that lands in the CELL
-    public static double LAUNCH_RPM_TOLERANCE = 120;
-    /** Velocity PIDF for the flywheel. F ~ 32767 / (max ticks per second). */
-    public static double FLY_P = 12, FLY_I = 0, FLY_D = 0, FLY_F = 12.5;
+    /** goBILDA example: 1250 ticks/s = 2678 rpm. TUNE: find the speed that lands in the CELL. */
+    public static double LAUNCH_RPM = 2678;
+    /** goBILDA example feeds once above 1200 ticks/s (2571 rpm). */
+    public static double LAUNCH_RPM_TOLERANCE = 107;
+    /** Velocity PIDF for the launcher (goBILDA example values). */
+    public static double FLY_P = 40, FLY_I = 0, FLY_D = 0, FLY_F = 12.5;
 
-    public static String FEEDER_SERVO = "feeder";
-    public static double FEEDER_CLOSED = 0.15;      // TUNE: gate blocks balls
-    public static double FEEDER_OPEN = 0.55;        // TUNE: gate lets balls into the flywheel
-    /** Feed time per ball (only counted while the flywheel is up to speed). TUNE */
+    public static String FEEDER_SERVO = "windmillServo";
+    public static boolean REVERSE_FEEDER = true;
+    public static double FEEDER_POWER = 1.0;
+    /** Feed time per ball (only counted while the launcher is up to speed). TUNE */
     public static double FEED_SECONDS_PER_BALL = 0.40;
 
     // =====================================================================

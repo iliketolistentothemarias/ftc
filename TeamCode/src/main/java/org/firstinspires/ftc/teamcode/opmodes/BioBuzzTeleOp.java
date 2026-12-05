@@ -137,10 +137,10 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
 
             boolean launching = gamepad2.right_bumper;
             if (launching && robot.launcher.atSpeed()) {
-                robot.launcher.openGate();
+                robot.launcher.feedOn();
                 robot.intake.transfer();
             } else {
-                robot.launcher.closeGate();
+                robot.launcher.feedOff();
                 if (gamepad2.left_trigger > 0.3) robot.intake.out();
                 else if (gamepad2.right_trigger > 0.3 || assistIntake) robot.intake.in();
                 else robot.intake.stop();

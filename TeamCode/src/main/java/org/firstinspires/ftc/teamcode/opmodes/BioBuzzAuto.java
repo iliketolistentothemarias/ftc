@@ -81,7 +81,7 @@ public abstract class BioBuzzAuto extends LinearOpMode {
             telemetry.addLine("=== BIOBUZZ AUTO - " + alliance + " ===");
             telemetry.addData("Start (dpad up/down)", start.label);
             telemetry.addData("Delay (dpad left/right)", "%d s", delaySeconds);
-            telemetry.addData("Pollen hunt (X)", hunt ? "ON" : "off");
+            telemetry.addData("Pollen hunt (X)", !robot.vision.present() ? "off (no Limelight)" : hunt ? "ON" : "off");
             telemetry.addData("Park (Y)", park ? "ON" : "off");
             telemetry.addData("Hive tags seen", hive == null ? "none" : hive.tagCount + " (tx " + String.format("%.1f", hive.tx) + ")");
             telemetry.addLine("Robot must touch the wall and hold exactly 4 POLLEN.");
@@ -154,7 +154,8 @@ public abstract class BioBuzzAuto extends LinearOpMode {
                     if (robot.launcher.updateBurst(robot.intake) || stateTimer.seconds() > 5.0) {
                         volleys++;
                         ballsOnBoard = 0;
-                        if (hunt && t < HUNT_LATEST_START_S) {
+                        // No Limelight = no pollen hunt (the robot would just spin looking for balls).
+                        if (hunt && robot.vision.present() && t < HUNT_LATEST_START_S) {
                             go(State.GO_SEARCH);
                         } else {
                             go(park ? State.PARK : State.DONE);

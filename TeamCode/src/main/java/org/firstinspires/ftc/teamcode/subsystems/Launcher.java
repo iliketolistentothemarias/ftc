@@ -5,19 +5,20 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
-import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.util.Hw;
 
 /**
- * Flywheel launcher with a feeder gate. A ball is only fed while the flywheel is at speed,
- * so every shot leaves at the same speed (consistent shots = more HIVE TIPS).
+ * StarterBot launcher: a flywheel motor plus the "windmill" continuous-rotation servo that
+ * feeds balls into it. Balls are only fed while the flywheel is at speed, so every shot
+ * leaves at the same speed (consistent shots = more HIVE TIPS).
  */
 public class Launcher {
     private final DcMotorEx fly, fly2;
-    private final Servo feeder;
+    private final CRServo feeder;
 
     private double targetRpm = 0;
     private boolean motorsCommanded = false;
@@ -32,11 +33,15 @@ public class Launcher {
         fly = Hw.tryGet(map, DcMotorEx.class, RobotConfig.FLYWHEEL);
         DcMotorEx second = map.tryGet(DcMotorEx.class, RobotConfig.FLYWHEEL_2); // optional, not reported
         fly2 = second;
-        feeder = Hw.tryGet(map, Servo.class, RobotConfig.FEEDER_SERVO);
+        feeder = Hw.tryGet(map, CRServo.class, RobotConfig.FEEDER_SERVO);
+        if (feeder != null) {
+            feeder.setDirection(RobotConfig.REVERSE_FEEDER
+                    ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
+        }
 
         setup(fly, RobotConfig.REVERSE_FLYWHEEL);
         setup(fly2, RobotConfig.REVERSE_FLYWHEEL_2);
-        closeGate();
+        feedOff();
     }
 
     private static void setup(DcMotorEx m, boolean reverse) {
@@ -65,7 +70,7 @@ public class Launcher {
 
     public void stop() {
         bursting = false;
-        closeGate();
+        feedOff();
         if (targetRpm == 0 && motorsCommanded) return;
         motorsCommanded = true;
         targetRpm = 0;
@@ -86,9 +91,17 @@ public class Launcher {
         return targetRpm > 0 && Math.abs(getRpm() - targetRpm) < RobotConfig.LAUNCH_RPM_TOLERANCE;
     }
 
-    // ---------------------------------------------------------------- gate
-    public void openGate() { if (feeder != null) feeder.setPosition(RobotConfig.FEEDER_OPEN); }
-    public void closeGate() { if (feeder != null) feeder.setPosition(RobotConfig.FEEDER_CLOSED); }
+    // ---------------------------------------------------------------- windmill feeder
+    private double feederPower = Double.NaN;
+
+    public void feedOn() { setFeeder(RobotConfig.FEEDER_POWER); }
+    public void feedOff() { setFeeder(0); }
+
+    private void setFeeder(double power) {
+        if (feeder == null || power == feederPower) return;
+        feederPower = power;
+        feeder.setPower(power);
+    }
 
     // ---------------------------------------------------------------- automatic burst (AUTO)
     /** Start launching `balls` balls. Keep calling updateBurst() until it returns true. */
@@ -106,16 +119,16 @@ public class Launcher {
         double dt = loopTimer.seconds();
         loopTimer.reset();
         if (atSpeed()) {
-            openGate();
+            feedOn();
             intake.transfer();
             burstFeedDone += dt;
         } else {
-            closeGate();
+            feedOff();
             intake.stop();
         }
         if (burstFeedDone >= burstFeedNeeded) {
             bursting = false;
-            closeGate();
+            feedOff();
             intake.stop();
             return true;
         }
