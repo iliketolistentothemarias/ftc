@@ -57,11 +57,24 @@ section { background: var(--card); border: 1px solid var(--line); border-radius:
 #video { position: relative; background: #000; border-radius: 6px; aspect-ratio: 4 / 3; overflow: hidden; display: grid; place-items: center; }
 #video img { width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; }
 #video p { color: #bbb; margin: 0; padding: 20px; text-align: center; }
+#video.none { aspect-ratio: auto; background: var(--page); } #video.none p { color: var(--soft); }
 #sees { margin: 8px 0 0; }
+#parts { list-style: none; margin: 0; padding: 0; }
+#parts li { display: grid; grid-template-columns: 20px 1fr; padding: 6px 0; border-top: 1px solid var(--line); }
+#parts li:first-child { border-top: 0; }
+#parts .mark { font-weight: 700; }
+#parts .ok .mark { color: var(--good); }
+#parts p { margin: 1px 0 0; }
+#partsBox details { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+#partsBox summary { cursor: pointer; }
+#partsBox ul.plain { margin: 8px 0 0; padding-left: 18px; }
+#partsLink { color: inherit; }
+#partsBox { scroll-margin-top: 110px; }
 
 #remote fieldset { border: 0; padding: 0; margin: 0; }
 #remote fieldset:disabled { opacity: .42; }
-#remote fieldset:disabled button { cursor: not-allowed; }
+#remote fieldset:disabled button, #remote button:disabled { cursor: not-allowed; }
+#remote fieldset:enabled button:disabled { opacity: .42; }
 .switch { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 550; }
 .switch input { width: 18px; height: 18px; accent-color: var(--honey); }
 .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 8px; }
@@ -108,6 +121,7 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; }
   <span id="state" data-s="lost">No data yet</span>
   <span class="num"><span class="soft">Battery</span> <b id="battery">–</b></span>
   <span class="num"><span class="soft">Loop</span> <b id="loop">–</b></span>
+  <a id="partsLink" href="#partsBox" hidden></a>
   <button id="stop" title="Also: Esc or Space" hidden>STOP MOVING</button>
 </header>
 <div id="banner" role="status" hidden></div>
@@ -126,6 +140,12 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; }
         <div><div class="soft">Heading</div><div class="big" id="ph">–</div></div>
       </div>
       <p class="soft" id="mapNote" style="margin:8px 0 0">Click the map to pick a spot. Inches from the field's center.</p>
+    </section>
+    <section id="partsBox">
+      <h2>Parts</h2>
+      <p id="partsNote" class="soft" style="margin:0 0 8px">Start any program to check them.</p>
+      <ul id="parts"></ul>
+      <details><summary>Everything in the configuration</summary><ul id="devices" class="plain"></ul></details>
     </section>
     <section><h2>What happened</h2><ul id="log" class="num"></ul></section>
   </div>
@@ -255,13 +275,13 @@ function banner(text) { $('banner').hidden = !text; $('banner').textContent = te
 function show(d) {
   $('program').textContent = d.program || 'No program yet';
   $('state').dataset.s = d.state;
-  $('state').textContent = {running: 'Running', init: 'Ready, press START on the Driver Hub', stopped: 'Not running'}[d.state];
+  $('state').textContent = {running: 'Running', init: 'Waiting for START', stopped: 'Not running'}[d.state];
   const low = now.battery && now.battery < 12;
   $('battery').textContent = now.battery ? fixed(now.battery, 1) + ' V' + (low ? ' (low)' : '') : '–';
   $('loop').textContent = now.loopMs == null ? '–' : Math.round(now.loopMs) + ' ms';
   const problems = [];
-  if (now.missing && now.missing.length) problems.push('Not found in the robot configuration: ' + now.missing.join(', '));
-  if (d.state === 'stopped') problems.push('No program is running. Start one on the Driver Hub.');
+  if (d.state === 'init') problems.push('Next step: press START (▶) on the Driver Hub.');
+  if (d.state === 'stopped') problems.push('No program is running. On the Driver Hub, pick one, press INIT, then START (▶).');
   banner(problems.join('   '));
 
   const p = now.pose;
@@ -270,11 +290,47 @@ function show(d) {
   $('ph').textContent = p ? fixed(p.h, 0) + '°' : '–';
   const cam = now.camera;
   $('sees').textContent = !cam ? '–' : !cam.present ? 'No Limelight in the robot configuration.' : 'Sees: ' + (cam.sees || 'nothing yet');
-  showWheels(); showReadings();
+  $('video').classList.toggle('none', !!cam && !cam.present);
+  showWheels(); showReadings(); showParts(d.setup);
 
   $('enable').disabled = $('stop').hidden = !d.remote; // no STOP button where it could not stop anything
-  if (!d.remote) { if (remoteOn()) turnOffRemote(); note('To use this, start "Test 11: Dashboard Control" on the Driver Hub. In every other program you can only watch.'); }
+  if (!d.remote && d.remoteProgram && d.state === 'init') note('Almost there: press START (▶) on the Driver Hub. Then you can turn this on.');
+  else if (!d.remote) { if (remoteOn()) turnOffRemote(); note('To use this, start "Test 11: Dashboard Control" on the Driver Hub. In every other program you can only watch.'); }
   else if (!remoteOn()) note(offNote);
+}
+
+let shownSetup = '';
+function showParts(setup) {
+  const text = JSON.stringify(setup || {});
+  if (text === shownSetup) return; // it only changes when a program starts
+  shownSetup = text;
+  const parts = setup && setup.parts || [], bad = parts.filter(p => !p.ok);
+  const item = p => {
+    const li = document.createElement('li'), mark = document.createElement('span'), box = document.createElement('div'), name = document.createElement('div');
+    li.className = p.ok ? 'ok' : 'bad'; mark.className = 'mark'; mark.textContent = p.ok ? '✓' : '✕'; mark.setAttribute('aria-label', p.ok ? 'found' : 'problem');
+    name.textContent = p.part; box.append(name);
+    if (!p.ok) { const why = document.createElement('p'); why.className = 'soft'; why.textContent = p.problem; box.append(why); }
+    li.append(mark, box);
+    return li;
+  };
+  $('parts').replaceChildren(...bad.map(item), ...parts.filter(p => p.ok).map(item));
+  const which = setup && setup.configuration ? ' “' + setup.configuration + '”' : '';
+  $('partsNote').textContent = !parts.length ? 'Start any program to check them.'
+    : !bad.length ? 'Everything is in the robot configuration' + which + '.'
+    : bad.length + ' of ' + parts.length + ' need attention in the robot configuration' + which + '. Not built yet? Then ignore it. '
+      + 'Otherwise: Driver Hub, ⋮ menu, Configure Robot. Save, then start the program again.';
+  $('partsLink').hidden = !bad.length;
+  $('partsLink').textContent = bad.length + (bad.length === 1 ? ' part missing' : ' parts missing');
+  const list = setup && setup.devices ? [...setup.hubs.map(h => h + ' (hub)'), ...setup.devices.map(x => x.name + ' (' + x.kind + ')')] : [];
+  $('devices').replaceChildren(...list.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+
+  // Switch off the buttons for parts this robot does not have.
+  const has = part => parts.some(p => p.part === part && p.ok);
+  const needs = [['[data-intake]', has('Intake motor') || has('Left intake servo') || has('Right intake servo')], ['#launcher, #rpm', has('Launcher motor')],
+    ['[data-feed]', has('Launcher motor') && has('Launcher feeder')], ['[data-move="AIM_AT_HIVE"], [data-move="CHASE_POLLEN"], #pollen', has('Camera')]];
+  for (const [which, found] of needs) for (const el of document.querySelectorAll(which)) {
+    el.disabled = !found; el.title = found ? '' : 'This part is not in the robot configuration';
+  }
 }
 
 function showWheels() {
@@ -450,7 +506,7 @@ $('img').onload = () => { $('img').hidden = false; };
 $('img').onerror = async () => {
   $('img').hidden = true;
   if (!videoOn) return;
-  $('videoNote').textContent = now.camera && !now.camera.present ? 'No camera on the robot. Name it "limelight" in Configure Robot.' : 'No video yet. Trying again…';
+  $('videoNote').textContent = now.camera && !now.camera.present ? 'No camera in the robot configuration. See Parts.' : 'No video yet. Trying again…';
   setTimeout(startVideo, 3000);
 };
 $('cameraToggle').onclick = () => {

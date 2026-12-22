@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.dashboard;
 
 import android.content.Context;
 
+import com.qualcomm.ftccommon.configuration.RobotConfigFileManager;
 import com.qualcomm.robotcore.util.WebHandlerManager;
 
 import org.firstinspires.ftc.ftccommon.external.WebHandlerRegistrar;
@@ -36,6 +37,7 @@ public final class DashboardServer {
     /** The Robot Controller app calls this by itself when it starts. */
     @WebHandlerRegistrar
     public static void addToHub(Context context, WebHandlerManager server) {
+        Dashboard.findConfigurationNameWith(() -> new RobotConfigFileManager().getActiveConfig().getName());
         addTo(server, () -> context.getAssets().open("dashboard.html"));
     }
 

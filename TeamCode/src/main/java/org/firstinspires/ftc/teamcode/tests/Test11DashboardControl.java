@@ -19,7 +19,7 @@ import org.firstinspires.ftc.teamcode.vision.Vision;
  * over the driving at once.
  */
 @TeleOp(name = "Test 11: Dashboard Control", group = "Tests")
-public class Test11DashboardControl extends RobotTest {
+public class Test11DashboardControl extends RobotTest implements RemoteControls.Program {
     private static final double STICK_DEADBAND = 0.08;
 
     private boolean opened = false;

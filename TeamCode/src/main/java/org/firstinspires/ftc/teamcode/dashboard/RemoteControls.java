@@ -20,6 +20,9 @@ import java.util.Map;
 public final class RemoteControls {
     private RemoteControls() {}
 
+    /** Marks the program that obeys the page. */
+    public interface Program {}
+
     static final int LOST_AFTER_MS = 400;
     private static final int OTHERS_WAIT_MS = 2000;
 

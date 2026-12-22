@@ -265,7 +265,7 @@ public class SimRobot {
         });
     }
 
-    private CRServo servo(SimServo s) {
+    CRServo servo(SimServo s) {
         return fake(CRServo.class, (name, a) -> {
             step();
             synchronized (this) {

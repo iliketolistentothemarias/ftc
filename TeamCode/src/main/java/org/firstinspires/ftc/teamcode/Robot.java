@@ -33,6 +33,7 @@ public class Robot {
 
     /** In an OpMode: new Robot(this) */
     public Robot(OpMode opMode) {
+        Dashboard.programStarting(opMode);
         HardwareMap map = opMode.hardwareMap;
         Hw.missing.clear();
         // Bulk reads: one USB transaction per hub per loop for all encoders = much faster loops.
@@ -45,7 +46,7 @@ public class Robot {
         launcher = new Launcher(map);
         vision = new Vision(map);
         voltageSensors = map.getAll(VoltageSensor.class);
-        Dashboard.programStarted(this, opMode);
+        Dashboard.robotReady(this);
         loopTimer.reset();
     }
 

@@ -22,6 +22,7 @@ import fi.iki.elonen.NanoHTTPD;
  *
  *   ./gradlew :TeamCode:dashboardDemo                  then open http://localhost:8090/dashboard
  *   ./gradlew :TeamCode:dashboardDemo --args=auto      watch the RED Auto instead
+ *   ./gradlew :TeamCode:dashboardDemo --args=wheels    a robot with only wheels, waiting 30 s for START
  */
 public class SimDashboard extends NanoHTTPD {
     private final Map<String, WebHandler> pages = new HashMap<>();
@@ -47,6 +48,7 @@ public class SimDashboard extends NanoHTTPD {
 
     public static void main(String[] args) throws Exception {
         boolean auto = args.length > 0 && args[0].equals("auto");
+        boolean onlyWheels = args.length > 0 && args[0].equals("wheels");
         new SimDashboard(8090);
         System.out.println("Open http://localhost:8090/dashboard   (Ctrl+C to end)");
         SimCamera camera = new SimCamera();
@@ -54,8 +56,8 @@ public class SimDashboard extends NanoHTTPD {
             SimRobot robot = new SimRobot(Alliance.RED, FieldPoses.Start.HIVE_SIDE.redPose);
             camera.robot = robot;
             SimDriverStation ds = new SimDriverStation(auto ? new AutoRed() : new Test11DashboardControl(),
-                    robot.hardware(true, true, true));
-            ds.init(3);
+                    robot.hardware(!onlyWheels, !onlyWheels, !onlyWheels));
+            ds.init(onlyWheels ? 30 : 3);
             ds.start();
             ds.run(auto ? 32 : 3600);
             ds.stop();

@@ -206,6 +206,7 @@ TeamCode/src/main/java/org/firstinspires/ftc/teamcode/
 │   └── AutoMenu.java        ← the choices during INIT
 │
 ├── dashboard/               ← the live page on the laptop (see section 7)
+│   ├── PartsCheck.java      ← compares the robot configuration with what the code needs
 │   ├── Dashboard.java       ← remembers what the robot is doing
 │   ├── DashboardServer.java ← adds the page to the hub's web server
 │   └── RemoteControls.java  ← the page's buttons, with the safety stops
@@ -294,11 +295,14 @@ All of them are in the TeleOp list, group **Tests**. Each one shows its buttons 
 You see the robot and its path on a field map, the camera, speed, heading, launcher rpm, wheel power and ticks, odometry status, battery, and a list of what happened. **Save as CSV** keeps the numbers.
 
 **To move the robot from the laptop,** start **Test 11: Dashboard Control**, then tick **Turn on** in the page. You can drive (W A S D, Q and E turn), run the intake and launcher, aim at the HIVE, chase POLLEN, or click the map and hold **Drive there**.
+- **Buttons grey?** Press INIT **and then START (▶)** on the Driver Hub.
 - First tell it where it is: click its spot on the map, then press **Robot is here**.
 - Moving is **hold to run**. Let go, close the page or lose the Wi-Fi, and the robot stops in under half a second. It never starts again by itself.
 - Somebody must stand at the Driver Hub, ready to press **STOP**. The page can't replace that.
 - In every other program, the page can only watch.
 - **Practice only.** In a match, only the Driver Station may be connected to the robot, so close the page and leave the hub's Wi-Fi.
+
+**Parts missing?** The **Parts** box says what to change in *Configure Robot* for each one (not added, wrong type, or wrong name). Skip parts that aren't built yet.
 
 **No video?** The page asks the Limelight for it on port 5800 (`CAMERA_VIDEO_PORT`). Not tried on our real camera yet.
 

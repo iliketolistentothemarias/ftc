@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.opmodes.TeleOpRed;
 import org.firstinspires.ftc.teamcode.tests.Test11DashboardControl;
@@ -29,7 +30,10 @@ public class DashboardSimTest {
     private int n = 0;
 
     @Before public void startServer() throws Exception { server = new SimDashboard(0); }
-    @After public void stop() { ds.stop(); server.stop(); }
+    @After public void stop() {
+        server.stop();
+        if (ds != null) ds.stop();
+    }
 
     private void run(LinearOpMode opMode) throws Exception {
         robot = new SimRobot(Alliance.RED, new Pose2d(0, 0, 0));
@@ -118,6 +122,43 @@ public class DashboardSimTest {
         assertFalse("nothing moves", robot.anythingRunning());
         assertFalse(data().getBoolean("remote"));
         assertEquals("RED TeleOp - BIOBUZZ", data().getString("program"));
+    }
+
+    private String problemWith(String name) throws Exception {
+        org.json.JSONArray parts = data().getJSONObject("setup").getJSONArray("parts");
+        for (int i = 0; i < parts.length(); i++) {
+            if (parts.getJSONObject(i).getString("name").equals(name)) return parts.getJSONObject(i).getString("problem");
+        }
+        throw new AssertionError(name + " is not in the parts list");
+    }
+
+    /** What we saw on the real robot: only wheels in the configuration, and INIT pressed but not START. */
+    @Test public void saysWhatIsWrongWithTheConfiguration() throws Exception {
+        robot = new SimRobot(Alliance.RED, new Pose2d(0, 0, 0));
+        HardwareMap map = robot.hardware(false, false, false);
+        map.put("Left_Intake", robot.servo(robot.leftIntake));
+        map.put("launcher", robot.servo(robot.windmill));
+        ds = new SimDriverStation(new Test11DashboardControl(), map);
+        ds.init(0.5);
+        assertEquals("init", data().getString("state"));
+        assertTrue("the page can say: press START", data().getBoolean("remoteProgram"));
+        assertFalse(data().getBoolean("remote"));
+        assertEquals("", problemWith("frontLeft"));
+        assertTrue(problemWith("intake"), problemWith("intake").startsWith("Not in the configuration"));
+        assertTrue(problemWith("leftIntake"), problemWith("leftIntake").startsWith("Rename \"Left_Intake\""));
+        assertTrue(problemWith("launcher"), problemWith("launcher").startsWith("Set up as Continuous Rotation Servo"));
+    }
+
+    /** Without wheels the program cannot run at all. The page must still say why. */
+    @Test public void explainsEvenWhenTheProgramCannotStart() throws Exception {
+        robot = new SimRobot(Alliance.RED, new Pose2d(0, 0, 0));
+        ds = new SimDriverStation(new Test11DashboardControl(), new SimRobot.SimHardwareMap());
+        try {
+            ds.init(0.5);
+            throw new IllegalStateException("should not run without wheels");
+        } catch (AssertionError expected) { /* the Driver Station shows this error too */ }
+        assertTrue(problemWith("frontLeft"), problemWith("frontLeft").contains("frontLeft"));
+        ds = null;
     }
 
     @Test public void otherWebsitesCannotMoveTheRobot() throws Exception {

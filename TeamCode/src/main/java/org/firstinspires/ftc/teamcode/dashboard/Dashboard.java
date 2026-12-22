@@ -10,7 +10,6 @@ import com.qualcomm.robotcore.util.RobotLog;
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.config.FieldPoses;
 import org.firstinspires.ftc.teamcode.util.Alliance;
-import org.firstinspires.ftc.teamcode.util.Hw;
 import org.firstinspires.ftc.teamcode.util.Pose2d;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -18,6 +17,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.function.Supplier;
 
 /**
  * Remembers what the robot is doing, so the dashboard page can show it live.
@@ -64,14 +64,19 @@ public final class Dashboard {
     private static double volts = 0;
     private static Pose2d target;
     private static JSONObject details = new JSONObject();
+    private static JSONObject setup = new JSONObject();
+    private static Supplier<String> configurationName = () -> "";
     private static boolean broken = false;
     private static volatile long lastWatched = 0;
     private static volatile String cameraHost;
 
     // ------------------------------------------------------------------ called by the robot code
-    /** Called by the Robot constructor: a new program is starting. */
-    public static synchronized void programStarted(Robot newRobot, OpMode newOpMode) {
-        robot = newRobot;
+    /**
+     * Called first thing by the Robot constructor. Checks the parts before anything can go wrong, so
+     * the page can say what is missing even when the program cannot start.
+     */
+    public static synchronized void programStarting(OpMode newOpMode) {
+        robot = null;
         opMode = newOpMode;
         TeleOp teleOp = newOpMode.getClass().getAnnotation(TeleOp.class);
         Autonomous auto = newOpMode.getClass().getAnnotation(Autonomous.class);
@@ -84,10 +89,24 @@ public final class Dashboard {
         details = new JSONObject();
         broken = false;
         samples.clear();
-        if (robot.vision.address() != null) cameraHost = robot.vision.address();
         event("Program: " + program);
-        for (String name : Hw.missing) event("NOT FOUND in config: " + name);
+        try {
+            setup = PartsCheck.check(newOpMode.hardwareMap).put("configuration", configurationName.get());
+        } catch (JSONException | RuntimeException e) {
+            setup = new JSONObject();
+            RobotLog.ee("Dashboard", e, "Could not check the parts");
+        }
     }
+
+    /** Called at the end of the Robot constructor. */
+    public static synchronized void robotReady(Robot newRobot) {
+        robot = newRobot;
+        lastUpdate = now();
+        if (robot.vision.address() != null) cameraHost = robot.vision.address();
+    }
+
+    /** How to look up the name of the active robot configuration. Only works on the hub. */
+    static synchronized void findConfigurationNameWith(Supplier<String> supplier) { configurationName = supplier; }
 
     /** Called by Robot.update(), every loop. A problem in here must never stop the robot. */
     public static synchronized void record(Robot from) {
@@ -184,9 +203,6 @@ public final class Dashboard {
         d.put("camera", new JSONObject().put("present", robot.vision.present())
                 .put("mode", String.valueOf(robot.vision.getMode())).put("sees", robot.vision.sees()));
 
-        JSONArray missing = new JSONArray();
-        for (String name : Hw.missing) missing.put(name);
-        d.put("missing", missing);
         details = d;
     }
 
@@ -209,6 +225,8 @@ public final class Dashboard {
         out.put("kind", kind);
         out.put("state", !running ? "stopped" : started() ? "running" : "init");
         out.put("remote", running && RemoteControls.isOpen());
+        out.put("remoteProgram", opMode instanceof RemoteControls.Program);
+        out.put("setup", setup);
         out.put("last", lastNumber);
         out.put("now", details);
 
