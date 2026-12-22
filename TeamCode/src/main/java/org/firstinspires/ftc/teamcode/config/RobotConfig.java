@@ -117,7 +117,7 @@ public final class RobotConfig {
     public static int PIPELINE_APRILTAG = 0;
     /** Pipeline slot with the pollen neural detector from limelight/model. */
     public static int PIPELINE_POLLEN = 2;
-    /** Spare pipeline slot for the color picture in the dashboard's ball test. */
+    /** Spare pipeline slot for the dashboard's color picture. */
     public static int PIPELINE_COLOR = 9;
     public static double POLLEN_MIN_CONFIDENCE = 0.5;
     /** If the camera is mounted upside down, set true (flips tx). */

@@ -37,7 +37,7 @@ class SimCamera {
     private static final String BLANK = "{\"desc\":\"new\",\"kind\":\"pipe_fiducial\",\"exposure\":1000}";
     final Map<Integer, String> saved = new ConcurrentHashMap<>();
     private volatile JSONObject inUse;
-    private volatile int inUseSlot = -1;
+    private volatile int inUseSwitch = -1;
 
     /** Uses any free port and tells the robot code which one. */
     SimCamera() throws IOException {
@@ -67,12 +67,13 @@ class SimCamera {
     /** The settings in use. A switch loads the saved ones, so temporary changes are gone. */
     private synchronized JSONObject inUse() throws JSONException {
         SimRobot r = robot;
-        int slot = r == null ? 0 : r.cameraSlot;
-        if (slot != inUseSlot) load(slot);
+        int now = r == null ? 0 : r.cameraSwitches;
+        if (now != inUseSwitch) {
+            inUse = new JSONObject(saved(r == null ? 0 : r.cameraSlot));
+            inUseSwitch = now;
+        }
         return inUse;
     }
-
-    private void load(int slot) throws JSONException { inUseSlot = slot; inUse = new JSONObject(saved(slot)); }
 
     boolean inColor() throws JSONException { return inUse().getString("kind").equals("pipe_color"); }
 
@@ -86,10 +87,10 @@ class SimCamera {
         String index = session.getParms().get("index"), sent = body.get("postData"), answer = "{}";
         int slot = index == null ? 0 : Integer.parseInt(index);
         switch (session.getMethod() + " " + session.getUri()) {
-            case "GET /status": answer = new JSONObject().put("pipelineType", inUse().getString("kind")).toString(); break;
+            case "GET /status": answer = new JSONObject().put("pipelineType", inUse().getString("kind")).put("pipelineIndex", robot.cameraSlot).toString(); break;
             case "GET /pipeline-default": answer = BLANK; break;
             case "GET /pipeline-atindex": answer = saved(slot); break;
-            case "POST /pipeline-switch": robot.cameraSlot = slot; load(slot); break;
+            case "POST /pipeline-switch": robot.cameraSlot = slot; robot.cameraSwitches++; break;
             case "POST /upload-pipeline": saved.put(slot, sent); break;
             case "POST /update-pipeline":
                 JSONObject change = new JSONObject(sent);

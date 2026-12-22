@@ -24,6 +24,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, sans-serif; }
+[hidden] { display: none !important; }
 button, select, input { font: inherit; color: inherit; }
 h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
 .num { font-variant-numeric: tabular-nums; }
@@ -61,7 +62,13 @@ section { background: var(--card); border: 1px solid var(--line); border-radius:
 #ball { position: absolute; border: 4px solid #35e06f; border-radius: 50%; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000; pointer-events: none; }
 #ballTest { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 #ballTest .bar { min-height: 34px; }
-#ballNote, #colorNote { margin: 4px 0 0; } #ballNote.found { font-weight: 700; }
+#ballNote, #colorNote, #pipelineNow { margin: 4px 0 0; }
+#picture { margin-top: 10px; } #brightBox { margin: 8px 0 0; }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pick label { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-weight: 600; }
+.pick label:has(:checked) { border-color: var(--honey); box-shadow: inset 0 0 0 1px var(--honey); }
+.pick small { display: block; font-weight: 400; color: var(--soft); }
+.pick input { accent-color: var(--honey); width: 18px; height: 18px; flex: none; } #ballNote.found { font-weight: 700; }
 #colors { margin: 8px 0 0; display: grid; gap: 6px; }
 #colors p { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 #colors span { display: inline-flex; align-items: center; gap: 6px; }
@@ -164,12 +171,19 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; }
     <section>
       <div class="bar"><h2>Camera</h2><button class="btn" id="cameraToggle" aria-pressed="true">Turn video off</button></div>
       <div id="video"><p id="videoNote">Waiting for the camera…</p><img id="img" alt="Live video from the robot" hidden><div id="spot" hidden></div><div id="ball" hidden></div></div>
+      <div id="picture">
+        <div class="pick" role="radiogroup" aria-label="Camera picture">
+          <label><input type="radio" name="picture" value="0" checked> <span>AprilTags<small>pipeline 0, black and white</small></span></label>
+          <label><input type="radio" name="picture" value="1" id="inColor"> <span>Color<small>pipeline 9</small></span></label>
+        </div>
+        <label id="brightBox" class="bar" hidden>Brightness <input type="range" id="bright" min="2" max="33" value="25" style="flex:1"></label>
+        <p id="colorNote" class="soft" role="status" hidden></p>
+        <p id="pipelineNow" class="soft"></p>
+      </div>
       <div id="colors" hidden><p>In the circle: <span id="spotColor"></span></p><p class="soft">Whole picture: <span id="allColors" style="flex-wrap:wrap;gap:4px 12px"></span></p></div>
       <div id="ballTest">
         <div class="bar"><label class="switch"><input type="checkbox" id="ballOn"> Ball test</label><label id="pickBox" hidden>Color <select id="ballColor">
           <option value="any">Any bright color</option></select></label></div>
-        <label id="brightBox" class="bar" hidden>Brightness <input type="range" id="bright" min="2" max="33" value="15" style="flex:1"></label>
-        <p id="colorNote" class="soft" role="status" hidden></p>
         <p id="ballNote" class="soft">Finds a ball in the video, in any color you pick. The robot does not move.</p>
         <button class="btn" id="learn" style="margin-top:8px" hidden>Learn color in circle</button>
       </div>
@@ -310,7 +324,10 @@ function show(d) {
   const cam = now.camera;
   $('sees').textContent = !cam ? '–' : !cam.present ? 'No Limelight in the robot configuration.'
     : d.state !== 'stopped' && !cam.answering ? 'The camera is not answering. Still starting up (about 20 seconds), or unplugged?' : 'Sees: ' + (cam.sees || 'nothing yet');
-  if (cam && cam.color) $('sees').textContent = 'Color picture is on, so Aim at HIVE and Chase POLLEN are paused.';
+  if (cam && cam.color) $('sees').textContent = 'Aim at HIVE and Chase POLLEN are paused. Pick AprilTags to use them.';
+  $('picture').hidden = !!cam && !cam.present;
+  $('brightBox').hidden = !(cam && cam.color);
+  $('pipelineNow').textContent = cam && cam.pipeline >= 0 ? 'The Limelight is on pipeline ' + cam.pipeline + '.' : '';
   $('video').classList.toggle('none', !!cam && !cam.present);
   followProgram(d);
   showWheels(); showReadings(); showParts(d.setup);
@@ -648,7 +665,6 @@ function showBall(ball, otherwise) {
   $('ball').hidden = !on || !ball;
   $('learn').hidden = !on || $('spot').hidden;
   $('pickBox').hidden = !on;
-  $('brightBox').hidden = !on || !(now.camera && now.camera.color);
   $('ballNote').className = on && ball ? 'found' : 'soft';
   if (!on) return;
   if (!ball) { $('ballNote').textContent = otherwise; return; }
@@ -659,21 +675,21 @@ function showBall(ball, otherwise) {
     + (ball.size > .35 ? ', very close' : ball.size > .12 ? ', close' : ', far away');
 }
 
-// The AprilTag picture is black and white, so the ball test asks the robot for a color picture.
+// The robot picks the Limelight's pipeline. This asks it for the color one, or back to AprilTags.
 let colorRun = null, asking = false, askAgain = false;
 async function askColor() {
   if (asking) { askAgain = true; return; }
   asking = true;
-  const on = $('ballOn').checked;
+  const on = $('inColor').checked;
   let problem;
   colorNote(on ? 'Switching the camera to color…' : 'Switching the camera back…');
   try {
     const r = await fetch('/dashboard/color?' + new URLSearchParams({on: on ? 1 : 0, exposure: $('bright').value}), {method: 'POST', headers: {'X-Dashboard': '1'}, signal: AbortSignal.timeout(30000)});
     problem = r.ok ? await r.text() : 'The robot did not accept it (' + r.status + ').';
-  } catch (e) { problem = 'The robot did not answer. Turn the ball test off and on to try again.'; }
+  } catch (e) { problem = 'The robot did not answer. Pick it again to try again.'; }
   asking = false;
   if (askAgain) { askAgain = false; askColor(); return; }
-  colorNote(on ? problem : '');
+  colorNote(problem);
 }
 function colorNote(text) { $('colorNote').hidden = !text; $('colorNote').textContent = text; }
 
@@ -682,13 +698,14 @@ function followProgram(d) {
   if (!d.now.camera || d.run === colorRun) return;
   const first = colorRun === null;
   colorRun = d.run;
-  if (first && d.now.camera.color) { $('ballOn').checked = true; showColors(); }
-  else if ($('ballOn').checked) askColor();
+  if (first && d.now.camera.color) $('inColor').checked = true;
+  else if ($('inColor').checked) askColor();
 }
 $('bright').onchange = askColor;
+for (const el of document.querySelectorAll('[name=picture]')) el.onchange = askColor;
 
 $('ballOn').onchange = () => {
-  askColor();
+  if ($('ballOn').checked && !$('inColor').checked) { $('inColor').checked = true; askColor(); } // no colors in black and white
   if ($('ballOn').checked) showColors();
   else { showBall(null); $('ballNote').textContent = 'Finds a ball in the video, in any color you pick. The robot does not move.'; }
 };

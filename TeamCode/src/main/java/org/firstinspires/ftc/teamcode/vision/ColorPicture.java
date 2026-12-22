@@ -12,7 +12,7 @@ import java.util.Iterator;
 import java.util.Scanner;
 
 /**
- * Makes the Limelight send a COLOR picture, for the dashboard's ball test. (Its AprilTag pipeline
+ * Makes the Limelight send a COLOR picture, for the dashboard. (Its AprilTag pipeline
  * sends black and white.) Uses a spare pipeline slot, so our AprilTag and pollen pipelines stay as
  * they are.
  *
@@ -22,7 +22,8 @@ import java.util.Scanner;
  * Slow (it waits for the camera), so never call this from the robot's loop.
  */
 final class ColorPicture {
-    private static final String COLOR = "pipe_color";
+    /** GRAY is the AprilTag type, the only one that sends black and white. */
+    private static final String COLOR = "pipe_color", GRAY = "pipe_fiducial";
     private static final int CONNECT_MS = 1500, READ_MS = 5000, SWITCH_MS = 3000;
     private static final int SLOT = RobotConfig.PIPELINE_COLOR;
     private static final String BY_HAND = " Set it by hand: plug the Limelight into a laptop, open limelight.local:5801,"
@@ -32,19 +33,22 @@ final class ColorPicture {
 
     ColorPicture(String cameraHost) { address = "http://" + cameraHost + ":" + RobotConfig.CAMERA_SETTINGS_PORT; }
 
-    /** Returns "" when the camera now sends color, or what went wrong. */
-    String turnOn(int exposureMs) {
+    /**
+     * Call this after switching to the spare slot. Returns "" when it sends color, or what is wrong.
+     * A slot that somebody already set to a color type is used as it is.
+     */
+    String setUp(int exposureMs) {
         try {
-            ask("POST", "/pipeline-switch?index=" + SLOT, null);
             JSONObject slot = new JSONObject(ask("GET", "/pipeline-atindex?index=" + SLOT, null));
-            JSONObject blank = null;
             String typeSetting = typeSetting(slot);
+            JSONObject blank = null;
             if (typeSetting == null) {
                 blank = new JSONObject(ask("GET", "/pipeline-default", null));
                 typeSetting = typeSetting(blank);
             }
             JSONObject change = new JSONObject();
-            if (typeSetting != null && !COLOR.equals(slot.optString(typeSetting))) change.put(typeSetting, COLOR);
+            boolean gray = GRAY.equals(slot.optString(typeSetting, GRAY));
+            if (typeSetting != null && gray) change.put(typeSetting, COLOR);
             if (slot.has("exposure") || (blank != null && blank.has("exposure"))) change.put("exposure", exposureMs * 100); // in 0.01 ms
             if (change.length() > 0) ask("POST", "/update-pipeline", change.toString());
             if (isColor()) return "";
@@ -52,16 +56,16 @@ final class ColorPicture {
             // Not accepted for a short time only, so save it, but never over somebody's work.
             if (typeSetting == null) return "This Limelight does not say how to change its pipeline type." + BY_HAND;
             if (blank == null) blank = new JSONObject(ask("GET", "/pipeline-default", null));
-            if (!same(slot, blank)) return "Pipeline " + SLOT + " is already used for something else." + BY_HAND;
+            if (!same(slot, blank)) return "Pipeline " + SLOT + " is black and white." + BY_HAND;
             for (Iterator<String> names = change.keys(); names.hasNext(); ) {
                 String name = names.next();
                 blank.put(name, change.get(name));
             }
             ask("POST", "/upload-pipeline?index=" + SLOT, blank.toString());
             ask("POST", "/pipeline-switch?index=" + SLOT, null);
-            return isColor() ? "" : "The Limelight did not switch to color." + BY_HAND;
+            return isColor() ? "" : "Pipeline " + SLOT + " is still black and white." + BY_HAND;
         } catch (IOException | JSONException e) {
-            return "Could not switch the Limelight to color: " + e.getMessage();
+            return "On pipeline " + SLOT + ", but the Limelight did not take the color settings (" + e.getMessage() + ")." + BY_HAND;
         }
     }
 
@@ -87,7 +91,9 @@ final class ColorPicture {
     private boolean isColor() throws IOException, JSONException {
         long end = System.nanoTime() + SWITCH_MS * 1_000_000L;
         do {
-            if (COLOR.equals(new JSONObject(ask("GET", "/status", null)).optString("pipelineType"))) return true;
+            JSONObject status = new JSONObject(ask("GET", "/status", null));
+            String type = status.optString("pipelineType");
+            if (status.optInt("pipelineIndex", SLOT) == SLOT && !type.isEmpty() && !type.equals(GRAY)) return true;
             try {
                 Thread.sleep(150);
             } catch (InterruptedException e) {

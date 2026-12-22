@@ -204,7 +204,8 @@ public final class Dashboard {
         d.put("camera", new JSONObject().put("present", robot.vision.present())
                 .put("mode", String.valueOf(robot.vision.getMode())).put("sees", robot.vision.sees())
                 .put("answering", robot.vision.answering())
-                .put("color", robot.vision.inColor()));
+                .put("color", robot.vision.inColor())
+                .put("pipeline", robot.vision.pipelineNow()));
 
         details = d;
     }
@@ -274,7 +275,7 @@ public final class Dashboard {
         Robot r;
         synchronized (Dashboard.class) {
             if (!(opMode instanceof RemoteControls.Program) || robot == null || now() - lastUpdate > RUNNING_FOR_MS) {
-                return "The camera's color picture only works in Test 11. Start it on the Driver Hub (INIT is enough).";
+                return "You can only switch the picture in Test 11. Start it on the Driver Hub (INIT is enough).";
             }
             r = robot;
         }

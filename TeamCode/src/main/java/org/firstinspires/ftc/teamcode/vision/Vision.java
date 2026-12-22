@@ -83,21 +83,22 @@ public class Vision {
     public boolean inColor() { return color; }
 
     /**
-     * Color picture on or off, for the dashboard's ball test. Returns "" or what went wrong.
+     * Color picture (spare pipeline) on or off, for the dashboard. It stays that way until the next
+     * call or the next program. Returns "" or what went wrong.
      * Slow: never call this from the robot's loop.
      */
     public synchronized String lookInColor(boolean on, int exposureMs) {
         if (limelight == null) return "No Limelight in the robot configuration.";
-        String problem = "";
-        if (on) {
-            color = true;
-            problem = new ColorPicture(address()).turnOn(exposureMs);
-            if (problem.isEmpty()) return "";
+        color = on; // first, so the robot's loop does not switch it back
+        if (limelight.pipelineSwitch(on ? RobotConfig.PIPELINE_COLOR : slot(mode))) {
+            return on ? new ColorPicture(address()).setUp(exposureMs) : "";
         }
-        color = false;
-        limelight.pipelineSwitch(slot(mode)); // back to work
-        return problem;
+        color = !on;
+        return "The Limelight did not switch pipelines. Is it plugged in and started up?";
     }
+
+    /** The pipeline the camera says it is using, or -1 when it does not answer. */
+    public int pipelineNow() { return answering() ? limelight.getLatestResult().getPipelineIndex() : -1; }
 
     /** Latest fresh result from the pipeline we asked for, or null. */
     private LLResult fresh() {

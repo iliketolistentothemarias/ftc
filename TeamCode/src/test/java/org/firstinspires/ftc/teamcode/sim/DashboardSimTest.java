@@ -198,7 +198,7 @@ public class DashboardSimTest {
     }
 
     /** What we saw on the real robot: the AprilTag pipeline sends black and white. */
-    @Test public void ballTestSwitchesTheCameraToColorAndBack() throws Exception {
+    @Test public void switchesTheCameraToColorAndBack() throws Exception {
         SimCamera camera = new SimCamera();
         run(new Test11DashboardControl());
         camera.robot = robot;
@@ -209,6 +209,7 @@ public class DashboardSimTest {
         assertTrue(camera.inColor());
         ds.run(0.3);
         assertTrue(data().getJSONObject("now").getJSONObject("camera").getBoolean("color"));
+        assertEquals(RobotConfig.PIPELINE_COLOR, data().getJSONObject("now").getJSONObject("camera").getInt("pipeline"));
         assertTrue("nothing saved on the camera", camera.saved.isEmpty());
         hold("move=AIM_AT_HIVE&power=0.4", 0.5);
         assertTrue("the robot's loop leaves the color picture alone", camera.inColor());
@@ -223,18 +224,24 @@ public class DashboardSimTest {
         assertEquals("only the spare slot", Collections.singleton(RobotConfig.PIPELINE_COLOR), camera.saved.keySet());
         assertEquals("", color(false));
 
-        String theirs = "{\"desc\":\"mine\",\"kind\":\"pipe_python\"}";
+        String byHand = "{\"desc\":\"mine\",\"kind\":\"pipe_viewfinder\"}";
+        camera.saved.put(RobotConfig.PIPELINE_COLOR, byHand);
+        assertEquals("a slot set to color by hand is fine as it is", "", color(true));
+        assertEquals(byHand, camera.saved.get(RobotConfig.PIPELINE_COLOR));
+        assertEquals("", color(false));
+
+        String theirs = "{\"desc\":\"mine\",\"kind\":\"pipe_fiducial\"}";
         camera.saved.put(RobotConfig.PIPELINE_COLOR, theirs);
-        assertTrue(color(true).contains("already used"));
+        assertTrue(color(true).contains("black and white"));
         assertEquals("never saves over somebody's work", theirs, camera.saved.get(RobotConfig.PIPELINE_COLOR));
-        assertEquals("back to work after a problem", RobotConfig.PIPELINE_APRILTAG, robot.cameraSlot);
+        assertEquals("stays on the picked pipeline", RobotConfig.PIPELINE_COLOR, robot.cameraSlot);
     }
 
     @Test public void matchProgramsKeepTheirCamera() throws Exception {
         SimCamera camera = new SimCamera();
         run(new TeleOpRed());
         camera.robot = robot;
-        assertTrue(color(true).contains("only works in Test 11"));
+        assertTrue(color(true).contains("only switch the picture in Test 11"));
         assertEquals(RobotConfig.PIPELINE_APRILTAG, robot.cameraSlot);
     }
 
