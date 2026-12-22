@@ -58,6 +58,10 @@ section { background: var(--card); border: 1px solid var(--line); border-radius:
 #video img { width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; }
 #video p { color: #bbb; margin: 0; padding: 20px; text-align: center; overflow-wrap: anywhere; }
 #spot { position: absolute; left: 50%; top: 50%; width: 10%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; }
+#ball { position: absolute; border: 4px solid #35e06f; border-radius: 50%; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000; pointer-events: none; }
+#ballTest { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+#ballTest .bar { min-height: 34px; }
+#ballNote { margin: 4px 0 0; } #ballNote.found { font-weight: 700; }
 #colors { margin: 8px 0 0; display: grid; gap: 6px; }
 #colors p { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 #colors span { display: inline-flex; align-items: center; gap: 6px; }
@@ -159,8 +163,12 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; }
   <div class="col">
     <section>
       <div class="bar"><h2>Camera</h2><button class="btn" id="cameraToggle" aria-pressed="true">Turn video off</button></div>
-      <div id="video"><p id="videoNote">Waiting for the camera…</p><img id="img" alt="Live video from the robot" hidden><div id="spot" hidden></div></div>
+      <div id="video"><p id="videoNote">Waiting for the camera…</p><img id="img" alt="Live video from the robot" hidden><div id="spot" hidden></div><div id="ball" hidden></div></div>
       <div id="colors" hidden><p>In the circle: <span id="spotColor"></span></p><p class="soft">Whole picture: <span id="allColors" style="flex-wrap:wrap;gap:4px 12px"></span></p></div>
+      <div id="ballTest">
+        <div class="bar"><label class="switch"><input type="checkbox" id="ballOn"> Ball test</label><button class="btn" id="learn" hidden>Learn color in circle</button></div>
+        <p id="ballNote" class="soft">Finds a tennis ball (or POLLEN) in the video. The robot does not move.</p>
+      </div>
       <p id="sees" class="soft">–</p>
     </section>
     <section>
@@ -528,14 +536,21 @@ $('cameraToggle').onclick = () => {
 };
 
 // What color is the camera looking at? Worked out here from the video, so it needs no camera setup.
+/** hue: 0 red, 60 yellow, 120 green, 240 blue. strength: 0 gray to 1 vivid. max: 0 dark to 255 bright. */
+function colorParts(r, g, b) {
+  const max = Math.max(r, g, b), diff = max - Math.min(r, g, b);
+  const hue = !diff ? 0 : ((max === r ? (g - b) / diff : max === g ? 2 + (b - r) / diff : 4 + (r - g) / diff) * 60 + 360) % 360;
+  return {hue, strength: max ? diff / max : 0, max};
+}
+
 function colorName(r, g, b) {
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), diff = max - min, strength = max ? diff / max : 0;
+  const {hue, strength, max} = colorParts(r, g, b);
   if (max < 45) return 'Black';
   if (strength < .18) return max > 200 ? 'White' : 'Gray';
-  const hue = ((max === r ? (g - b) / diff : max === g ? 2 + (b - r) / diff : 4 + (r - g) / diff) * 60 + 360) % 360;
   if (hue < 14 || hue >= 345) return 'Red';
+  if (hue < 50 && strength < .4) return max > 150 ? 'Beige' : 'Brown'; // carpet, cardboard, skin
   if (hue < 38) return max < 150 ? 'Brown' : 'Orange';
-  if (hue < 68) return 'Yellow';
+  if (hue < 78) return 'Yellow'; // tennis balls are a greenish yellow
   if (hue < 165) return 'Green';
   if (hue < 195) return 'Light blue';
   if (hue < 255) return 'Blue';
@@ -566,16 +581,75 @@ function colorLabel(c, text) {
 function showColors() {
   const img = $('img'), w = img.naturalWidth, h = img.naturalHeight, on = videoOn && !img.hidden && w > 0;
   $('colors').hidden = $('spot').hidden = !on;
-  if (!on) return;
+  if (!on) { showBall(null, videoOn ? 'Waiting for the video…' : 'Turn the video on first.'); return; }
   try {
     const d = w * .07; // a square that fits inside the circle
     const middle = colorsIn(w / 2 - d / 2, h / 2 - d / 2, d, d, 16)[0];
     $('spotColor').replaceChildren(colorLabel(middle, middle.name));
     $('allColors').replaceChildren(...colorsIn(0, 0, w, h, 96).filter(c => c.share >= .001).slice(0, 6) // even a far-away ball counts
       .map(c => colorLabel(c, c.name + (c.share < .01 ? ' under 1%' : ' ' + Math.round(c.share * 100) + '%'))));
+    if ($('ballOn').checked) showBall(findBall(img, w, h), 'No ball yet. Hold it in front of the camera, in good light.');
   } catch (e) { $('colors').hidden = $('spot').hidden = true; } // between two pictures: try again next time
 }
-setInterval(showColors, 300);
+setInterval(showColors, 200);
+
+// ---------------------------------------------------------------- ball test (only looks, never moves the robot)
+const TENNIS_BALL = {hue: 68, plusMinus: 25};
+let ballColor = TENNIS_BALL;
+
+/** The biggest round patch of the ball's color: {x, y, size} as parts of the picture's width/height, or null. */
+function findBall(picture, w, h) {
+  const W = 128, H = Math.max(1, Math.round(W * h / w)), c = paper.canvas;
+  c.width = W; c.height = H;
+  paper.drawImage(picture, 0, 0, w, h, 0, 0, W, H);
+  const px = paper.getImageData(0, 0, W, H).data, todo = new Uint8Array(W * H);
+  for (let i = 0; i < todo.length; i++) {
+    const p = colorParts(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]), off = Math.abs(p.hue - ballColor.hue);
+    todo[i] = Math.min(off, 360 - off) <= ballColor.plusMinus && p.strength > .3 && p.max > 60 ? 1 : 0;
+  }
+  let best = null;
+  for (let start = 0; start < todo.length; start++) {
+    if (!todo[start]) continue;
+    const patch = [start]; todo[start] = 0;
+    let left = W, right = 0, top = H, bottom = 0, n = 0;
+    while (patch.length) { // collect everything that touches
+      const i = patch.pop(), x = i % W, y = (i - x) / W;
+      n++; left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+      for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < todo.length && todo[j]) { todo[j] = 0; patch.push(j); }
+    }
+    const wide = right - left + 1, tall = bottom - top + 1, shape = wide / tall;
+    const round = shape > .6 && shape < 1.7 && n > .6 * wide * tall; // a circle fills 79% of its box
+    if (n >= 12 && round && n > (best ? best.n : 0)) best = {n, x: (left + wide / 2) / W, y: (top + tall / 2) / H, size: Math.max(wide, tall) / W};
+  }
+  return best;
+}
+
+function showBall(ball, otherwise) {
+  const on = $('ballOn').checked, box = $('video'), img = $('img');
+  $('ball').hidden = !on || !ball;
+  $('learn').hidden = !on || $('spot').hidden;
+  $('ballNote').className = on && ball ? 'found' : 'soft';
+  if (!on) return;
+  if (!ball) { $('ballNote').textContent = otherwise; return; }
+  // The picture is fitted inside the box, so there can be black bars around it.
+  const zoom = Math.min(box.clientWidth / img.naturalWidth, box.clientHeight / img.naturalHeight), w = img.naturalWidth * zoom, h = img.naturalHeight * zoom, d = ball.size * w + 14;
+  Object.assign($('ball').style, {width: d + 'px', height: d + 'px', left: (box.clientWidth - w) / 2 + ball.x * w - d / 2 + 'px', top: (box.clientHeight - h) / 2 + ball.y * h - d / 2 + 'px'});
+  $('ballNote').textContent = '✓ Ball found: ' + (ball.x < .4 ? 'on the left' : ball.x > .6 ? 'on the right' : 'in the middle')
+    + (ball.size > .35 ? ', very close' : ball.size > .12 ? ', close' : ', far away');
+}
+
+$('ballOn').onchange = () => {
+  ballColor = TENNIS_BALL;
+  if ($('ballOn').checked) showColors();
+  else { showBall(null); $('ballNote').textContent = 'Finds a tennis ball (or POLLEN) in the video. The robot does not move.'; }
+};
+$('learn').onclick = () => { // for odd light or another ball: use whatever is in the circle now
+  const img = $('img'), w = img.naturalWidth, d = w * .07, c = colorsIn(w / 2 - d / 2, img.naturalHeight / 2 - d / 2, d, d, 16)[0];
+  const p = colorParts(...c.css.match(/\d+/g).map(Number));
+  if (p.strength < .3 || p.max < 60) { $('learn').textContent = c.name + ' is too plain. Fill the circle with the ball'; }
+  else { ballColor = {hue: p.hue, plusMinus: 15}; $('learn').textContent = 'Learned ' + c.name.toLowerCase(); }
+  setTimeout(() => { $('learn').textContent = 'Learn color in circle'; }, 2500);
+};
 
 // ---------------------------------------------------------------- remote control
 const client = Math.random().toString(36).slice(2), KEYS = {w: '[data-forward="1"]', s: '[data-forward="-1"]', a: '[data-left="1"]', d: '[data-left="-1"]', q: '[data-turn="1"]', e: '[data-turn="-1"]'};
