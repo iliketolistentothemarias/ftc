@@ -195,6 +195,7 @@ TeamCode/src/main/java/org/firstinspires/ftc/teamcode/
 │   └── TeleOpRed / TeleOpBlue   (both run BioBuzzTeleOp.java)
 │
 └── tuning/                  ← setup tests (group "Setup" on the Driver Station)
+    ├── WhatsConnected.java  ← "Test: What's Connected" (works with any configuration)
     ├── DriveMotorTest.java  ← "Test: Drive Motors"
     ├── OdometryTest.java    ← "Test: Odometry + Waypoints"
     └── VisionTest.java      ← "Test: Vision"
@@ -228,7 +229,7 @@ Do these in order, and check each one off.
 - [ ] 3. Install the code: open this project in Android Studio, connect to the Control Hub, and press **Run**.
 
 **Programming (robot on a box, wheels in the air)**
-- [ ] 4. Run **Test: Drive Motors**.
+- [ ] 4. Run **Test: What's Connected** to see every device and spin one motor at a time, then **Test: Drive Motors**.
   - Hold X/Y/A/B. Each wheel must roll **forward**, and its tick count must go **up**.
   - If a wheel rolls backward, flip its `REVERSE_...` setting in `RobotConfig.java`.
 
@@ -260,6 +261,8 @@ Do these in order, and check each one off.
 
 | Problem | Likely cause | Fix |
 |---|---|---|
+| `Unable to find a hardware device with name "..."` | The program wants a device that isn't in the active robot configuration | Read the name in quotes. On the Driver Station: ⋮ → Configure Robot → add or rename that device, Save, Activate |
+| `No front left drive motor. ...` | None of the motor names look like that wheel | The message lists the names it did find. Rename the right one (`left_front_drive`, `frontLeft`, `FL` and similar all work) |
 | "NOT FOUND in config: ..." on the screen | A name in the configuration doesn't match | Fix the name on the Driver Station, or in `RobotConfig.java` |
 | Robot spins when you push forward | A drive motor is reversed | Run **Test: Drive Motors** and flip that wheel's `REVERSE_...` |
 | Strafing goes diagonal | The front and back motors are swapped | Swap the names, or swap the cables |

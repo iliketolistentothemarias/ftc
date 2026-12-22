@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
+import org.firstinspires.ftc.teamcode.util.Hw;
 
 /**
  * Mecanum drivetrain. Everything uses the same sign convention:
@@ -16,10 +17,10 @@ public class MecanumDrive {
     private final DcMotorEx[] all;
 
     public MecanumDrive(HardwareMap map) {
-        frontLeft = map.get(DcMotorEx.class, RobotConfig.FRONT_LEFT);
-        frontRight = map.get(DcMotorEx.class, RobotConfig.FRONT_RIGHT);
-        backLeft = map.get(DcMotorEx.class, RobotConfig.BACK_LEFT);
-        backRight = map.get(DcMotorEx.class, RobotConfig.BACK_RIGHT);
+        frontLeft = Hw.driveMotor(map, RobotConfig.FRONT_LEFT, true, true);
+        frontRight = Hw.driveMotor(map, RobotConfig.FRONT_RIGHT, true, false);
+        backLeft = Hw.driveMotor(map, RobotConfig.BACK_LEFT, false, true);
+        backRight = Hw.driveMotor(map, RobotConfig.BACK_RIGHT, false, false);
         all = new DcMotorEx[] {frontLeft, frontRight, backLeft, backRight};
 
         frontLeft.setDirection(dir(RobotConfig.REVERSE_FRONT_LEFT));
