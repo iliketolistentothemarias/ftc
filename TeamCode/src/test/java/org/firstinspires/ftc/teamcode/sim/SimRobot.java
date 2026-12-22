@@ -338,7 +338,8 @@ public class SimRobot {
         @Override public synchronized void start() {}
         @Override public synchronized void stop() {}
         @Override public boolean isConnected() { return true; }
-        @Override public String getConnectionInfo() { return "sim:127.0.0.1"; }
+        /** Like the real one ("...eth0:172.29.0.29"): the HUB's end of the cable. The camera itself ends in .1 */
+        @Override public String getConnectionInfo() { return "EthernetOverUsb:eth0:127.0.0.29"; }
         @Override public synchronized void setPollRateHz(int hz) {}
         @Override public boolean pipelineSwitch(int index) { pipeline = index; return true; }
 

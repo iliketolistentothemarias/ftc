@@ -69,6 +69,7 @@ public final class Dashboard {
     private static boolean broken = false;
     private static volatile long lastWatched = 0;
     private static volatile String cameraHost;
+    private static volatile String videoProblem = "";
 
     // ------------------------------------------------------------------ called by the robot code
     /**
@@ -201,7 +202,8 @@ public final class Dashboard {
                 .put("rpm", number(robot.launcher.getRpm())).put("targetRpm", number(robot.launcher.getTargetRpm()))
                 .put("ready", robot.launcher.atSpeed()).put("feeding", robot.launcher.feeding()));
         d.put("camera", new JSONObject().put("present", robot.vision.present())
-                .put("mode", String.valueOf(robot.vision.getMode())).put("sees", robot.vision.sees()));
+                .put("mode", String.valueOf(robot.vision.getMode())).put("sees", robot.vision.sees())
+                .put("answering", robot.vision.answering()));
 
         details = d;
     }
@@ -227,6 +229,7 @@ public final class Dashboard {
         out.put("remote", running && RemoteControls.isOpen());
         out.put("remoteProgram", opMode instanceof RemoteControls.Program);
         out.put("setup", setup);
+        out.put("videoProblem", videoProblem);
         out.put("last", lastNumber);
         out.put("now", details);
 
@@ -264,6 +267,9 @@ public final class Dashboard {
 
     /** The camera's network address, or null before a program has found one. */
     static String cameraHost() { return cameraHost; }
+
+    /** Why there is no video ("" when it works), so the page can show it. */
+    static void videoProblem(String problem) { videoProblem = problem; }
 
     // ------------------------------------------------------------------ helpers
     private static JSONObject pose(Pose2d p) throws JSONException {

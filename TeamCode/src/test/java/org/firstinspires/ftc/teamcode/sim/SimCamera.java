@@ -3,7 +3,9 @@ package org.firstinspires.ftc.teamcode.sim;
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.util.Pose2d;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -17,6 +19,8 @@ import java.util.List;
 class SimCamera {
     private static final int W = 320, H = 240, FLOOR = 0x55585c, WALL = 0x8c9299, POLLEN = 0xf2c400, HIVE = 0xd9534f;
     volatile SimRobot robot;
+    /** Some cameras send a web page at "/" and the video at "/stream.mjpg". */
+    volatile boolean pageFirst;
 
     /** Uses any free port and tells the robot code which one. */
     SimCamera() throws IOException {
@@ -41,6 +45,11 @@ class SimCamera {
     private void send(Socket viewer) throws IOException {
         try (Socket s = viewer) {
             OutputStream out = s.getOutputStream();
+            String request = new BufferedReader(new InputStreamReader(s.getInputStream())).readLine();
+            if (pageFirst && request != null && request.startsWith("GET / ")) {
+                out.write("HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n\r\n<img src=stream.mjpg>".getBytes());
+                return;
+            }
             out.write("HTTP/1.0 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=frame\r\n\r\n".getBytes());
             while (true) {
                 byte[] picture = picture();

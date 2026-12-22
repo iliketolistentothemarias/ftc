@@ -56,7 +56,7 @@ section { background: var(--card); border: 1px solid var(--line); border-radius:
 
 #video { position: relative; background: #000; border-radius: 6px; aspect-ratio: 4 / 3; overflow: hidden; display: grid; place-items: center; }
 #video img { width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; }
-#video p { color: #bbb; margin: 0; padding: 20px; text-align: center; }
+#video p { color: #bbb; margin: 0; padding: 20px; text-align: center; overflow-wrap: anywhere; }
 #video.none { aspect-ratio: auto; background: var(--page); } #video.none p { color: var(--soft); }
 #sees { margin: 8px 0 0; }
 #parts { list-style: none; margin: 0; padding: 0; }
@@ -289,7 +289,8 @@ function show(d) {
   $('py').textContent = p ? fixed(p.y, 1) + '″' : '–';
   $('ph').textContent = p ? fixed(p.h, 0) + '°' : '–';
   const cam = now.camera;
-  $('sees').textContent = !cam ? '–' : !cam.present ? 'No Limelight in the robot configuration.' : 'Sees: ' + (cam.sees || 'nothing yet');
+  $('sees').textContent = !cam ? '–' : !cam.present ? 'No Limelight in the robot configuration.'
+    : d.state !== 'stopped' && !cam.answering ? 'The camera is not answering. Still starting up (about 20 seconds), or unplugged?' : 'Sees: ' + (cam.sees || 'nothing yet');
   $('video').classList.toggle('none', !!cam && !cam.present);
   showWheels(); showReadings(); showParts(d.setup);
 
@@ -506,8 +507,11 @@ $('img').onload = () => { $('img').hidden = false; };
 $('img').onerror = async () => {
   $('img').hidden = true;
   if (!videoOn) return;
-  $('videoNote').textContent = now.camera && !now.camera.present ? 'No camera in the robot configuration. See Parts.' : 'No video yet. Trying again…';
   setTimeout(startVideo, 3000);
+  let why = '';
+  try { why = (await (await fetch('/dashboard/data?since=999999999999')).json()).videoProblem; } catch (e) { /* no connection: the banner says so */ }
+  if (videoOn) $('videoNote').textContent = now.camera && !now.camera.present ? 'No camera in the robot configuration. See Parts.'
+    : 'No video yet. Trying again…' + (why ? ' (' + why + ')' : '');
 };
 $('cameraToggle').onclick = () => {
   videoOn = !videoOn;

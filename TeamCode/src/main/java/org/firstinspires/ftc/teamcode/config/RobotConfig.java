@@ -109,7 +109,7 @@ public final class RobotConfig {
     // Limelight 3A
     // =====================================================================
     public static String LIMELIGHT = "limelight";
-    /** Where the Limelight sends its live video (its usual port). Used by the dashboard. */
+    /** Where the Limelight sends its live video (its usual port; the dashboard also tries this + 2). */
     public static int CAMERA_VIDEO_PORT = 5800;
     /** Pipeline slot with the AprilTag (fiducial, 36h11) pipeline. Used to aim at the HIVE. */
     public static int PIPELINE_APRILTAG = 0;

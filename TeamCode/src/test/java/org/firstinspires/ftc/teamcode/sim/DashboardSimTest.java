@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.opmodes.TeleOpRed;
+import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.tests.Test11DashboardControl;
 import org.firstinspires.ftc.teamcode.util.Alliance;
 import org.firstinspires.ftc.teamcode.util.Pose2d;
@@ -174,8 +175,21 @@ public class DashboardSimTest {
     @Test public void pageAndCamera() throws Exception {
         run(new Test11DashboardControl());
         assertTrue(text(open("/dashboard").getInputStream()).contains("LionBots Dashboard"));
+        RobotConfig.CAMERA_VIDEO_PORT = 1; // nothing there
+        assertEquals(500, open("/dashboard/camera").getResponseCode());
+        String why = data().getString("videoProblem");
+        assertTrue("asks the camera (.1), not the hub's end of the cable: " + why, why.startsWith("127.0.0.1:1/"));
+
         SimCamera camera = new SimCamera();
         camera.robot = robot;
+        playsVideo();
+        camera.pageFirst = true;
+        playsVideo();
+        assertEquals("", data().getString("videoProblem"));
+        assertTrue(data().getJSONObject("now").getJSONObject("camera").getBoolean("answering"));
+    }
+
+    private void playsVideo() throws Exception {
         HttpURLConnection video = open("/dashboard/camera");
         assertTrue(video.getContentType(), video.getContentType().startsWith("multipart/x-mixed-replace"));
         byte[] some = new byte[8];

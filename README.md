@@ -304,7 +304,7 @@ You see the robot and its path on a field map, the camera, speed, heading, launc
 
 **Parts missing?** The **Parts** box says what to change in *Configure Robot* for each one (not added, wrong type, or wrong name). Skip parts that aren't built yet.
 
-**No video?** The page asks the Limelight for it on port 5800 (`CAMERA_VIDEO_PORT`). Not tried on our real camera yet.
+**No video?** The black box says why. The Limelight needs about 20 seconds to start after it gets power. *Configure Robot* shows an address like `172.29.0.29`: that is the hub's end of the cable, and it's fine. The camera itself is at `172.29.0.1`, and the page asks it for video on port 5800 (`CAMERA_VIDEO_PORT`).
 
 **Try the page without a robot:**
 ```bash

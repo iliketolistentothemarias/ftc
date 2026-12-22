@@ -73,21 +73,37 @@ public final class DashboardServer {
         return text(Response.Status.OK, RemoteControls.receive(session.getParms()));
     }
 
+    /** Passes the camera's video along. Tries each place a Limelight may offer it. */
     private static Response camera() {
         String host = Dashboard.cameraHost();
-        if (host == null) return text(Response.Status.NOT_FOUND, "No camera yet. Start any program once.");
-        HttpURLConnection connection = null;
-        try {
-            connection = (HttpURLConnection) new URL("http", host, RobotConfig.CAMERA_VIDEO_PORT, "/").openConnection();
-            connection.setConnectTimeout(1500);
-            connection.setReadTimeout(3000);
-            InputStream video = connection.getInputStream();
-            return fresh(NanoHTTPD.newChunkedResponse(Response.Status.OK, connection.getContentType(),
-                    closing(video, connection)));
-        } catch (IOException e) {
+        if (host == null) return noVideo("No program has found the camera yet. Press INIT on the Driver Hub.");
+        int port = RobotConfig.CAMERA_VIDEO_PORT;
+        String[] places = {":" + port + "/", ":" + port + "/stream.mjpg", ":" + (port + 2) + "/"};
+        StringBuilder problems = new StringBuilder();
+        for (String place : places) {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL("http://" + host + place).openConnection();
+                connection.setConnectTimeout(1500);
+                connection.setReadTimeout(3000);
+                InputStream video = connection.getInputStream();
+                String type = String.valueOf(connection.getContentType());
+                if (type.startsWith("multipart/") || type.startsWith("image/")) {
+                    Dashboard.videoProblem("");
+                    return fresh(NanoHTTPD.newChunkedResponse(Response.Status.OK, type, closing(video, connection)));
+                }
+                problems.append(host).append(place).append(" sent ").append(type).append(", not video. ");
+            } catch (IOException e) {
+                problems.append(host).append(place).append(": ").append(e.getMessage()).append(". ");
+            }
             if (connection != null) connection.disconnect();
-            return text(Response.Status.INTERNAL_ERROR, "The camera does not answer: " + e.getMessage());
         }
+        return noVideo(problems.toString().trim());
+    }
+
+    private static Response noVideo(String problem) {
+        Dashboard.videoProblem(problem);
+        return text(Response.Status.INTERNAL_ERROR, problem);
     }
 
     /** The video never ends, so hang up on the camera when the page is closed. */

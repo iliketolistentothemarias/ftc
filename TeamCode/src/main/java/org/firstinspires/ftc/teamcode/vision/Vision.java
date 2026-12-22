@@ -52,11 +52,19 @@ public class Vision {
     /** What the camera found in the last picture, in words. */
     public String sees() { return sees; }
 
-    /** The camera's network address (for its live video), or null. */
+    /** Is the camera sending results right now? False while it starts up, or when it is unplugged. */
+    public boolean answering() { return limelight != null && limelight.isConnected(); }
+
+    /**
+     * The camera's network address (for its live video), or null.
+     * "Configure Robot" shows something like eth0:172.29.0.29. That is the HUB's end of the USB cable.
+     * The camera is at the same address, but ending in .1 (the SDK does the same swap).
+     */
     public String address() {
         if (limelight == null) return null;
-        String info = limelight.getConnectionInfo(); // looks like "eth1:172.29.0.1"
-        return info == null ? null : info.substring(info.lastIndexOf(':') + 1);
+        String info = limelight.getConnectionInfo();
+        if (info == null || info.lastIndexOf('.') < 0) return null;
+        return info.substring(info.lastIndexOf(':') + 1, info.lastIndexOf('.')) + ".1";
     }
 
     public void setMode(Mode m) {
