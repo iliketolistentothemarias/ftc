@@ -1,10 +1,13 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.hardware.lynx.LynxModule;
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.dashboard.Dashboard;
 import org.firstinspires.ftc.teamcode.odometry.Odometry;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Launcher;
@@ -24,10 +27,13 @@ public class Robot {
     public final Vision vision;
 
     private final List<LynxModule> hubs;
+    private final List<VoltageSensor> voltageSensors;
     private final ElapsedTime loopTimer = new ElapsedTime();
     private double loopMs = 0;
 
-    public Robot(HardwareMap map) {
+    /** In an OpMode: new Robot(this) */
+    public Robot(OpMode opMode) {
+        HardwareMap map = opMode.hardwareMap;
         Hw.missing.clear();
         // Bulk reads: one USB transaction per hub per loop for all encoders = much faster loops.
         hubs = map.getAll(LynxModule.class);
@@ -38,6 +44,9 @@ public class Robot {
         intake = new Intake(map);
         launcher = new Launcher(map);
         vision = new Vision(map);
+        voltageSensors = map.getAll(VoltageSensor.class);
+        Dashboard.programStarted(this, opMode);
+        loopTimer.reset();
     }
 
     /** Refresh sensors and odometry. Call exactly once at the top of every loop. */
@@ -46,9 +55,22 @@ public class Robot {
         odometry.update();
         loopMs = loopTimer.milliseconds();
         loopTimer.reset();
+        Dashboard.record(this); // live data for the laptop
     }
 
     public Pose2d pose() { return odometry.getPose(); }
+
+    public double loopMs() { return loopMs; }
+
+    /** Battery voltage. A fresh reading takes a few ms, so don't ask every loop. */
+    public double batteryVolts() {
+        double lowest = Double.POSITIVE_INFINITY;
+        for (VoltageSensor sensor : voltageSensors) {
+            double volts = sensor.getVoltage();
+            if (volts > 0) lowest = Math.min(lowest, volts);
+        }
+        return Double.isInfinite(lowest) ? 0 : lowest;
+    }
 
     public void stopAll() {
         drive.stop();

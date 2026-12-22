@@ -97,6 +97,8 @@ public class Launcher {
     public void feedOn() { setFeeder(RobotConfig.FEEDER_POWER); }
     public void feedOff() { setFeeder(0); }
 
+    public boolean feeding() { return feederPower > 0; }
+
     private void setFeeder(double power) {
         if (feeder == null || power == feederPower) return;
         feederPower = power;

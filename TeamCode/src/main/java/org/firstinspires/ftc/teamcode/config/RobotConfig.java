@@ -92,6 +92,8 @@ public final class RobotConfig {
     public static double FLYWHEEL_TICKS_PER_REV = 28;
     /** goBILDA example: 1250 ticks/s = 2678 rpm. TUNE: find the speed that lands in the CELL. */
     public static double LAUNCH_RPM = 2678;
+    /** The dashboard can't ask for more than this. */
+    public static double LAUNCH_MAX_RPM = 5000;
     /** goBILDA example feeds once above 1200 ticks/s (2571 rpm). */
     public static double LAUNCH_RPM_TOLERANCE = 107;
     /** Velocity PIDF for the launcher (goBILDA example values). */
@@ -107,6 +109,8 @@ public final class RobotConfig {
     // Limelight 3A
     // =====================================================================
     public static String LIMELIGHT = "limelight";
+    /** Where the Limelight sends its live video (its usual port). Used by the dashboard. */
+    public static int CAMERA_VIDEO_PORT = 5800;
     /** Pipeline slot with the AprilTag (fiducial, 36h11) pipeline. Used to aim at the HIVE. */
     public static int PIPELINE_APRILTAG = 0;
     /** Pipeline slot with the pollen neural detector from limelight/model. */
@@ -175,4 +179,8 @@ public final class RobotConfig {
      * An 18 in robot turned 45 degrees sticks out 12.7 in, plus a little room to brake.
      */
     public static double AUTO_SIDE_MARGIN_IN = 16.0;
+
+    // ------------------------------------------------------------------ robot size
+    /** Front to back, in inches. The dashboard draws the robot this big. */
+    public static double ROBOT_LENGTH_IN = 18;
 }

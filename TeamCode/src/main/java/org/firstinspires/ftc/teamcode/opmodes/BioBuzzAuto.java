@@ -42,7 +42,7 @@ public abstract class BioBuzzAuto extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        robot = new Robot(hardwareMap);
+        robot = new Robot(this);
         auto = new AutoActions(this, robot, alliance());
 
         chooseOptions();

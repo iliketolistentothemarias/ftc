@@ -15,6 +15,8 @@ import org.firstinspires.ftc.teamcode.util.Hw;
 public class MecanumDrive {
     public final DcMotorEx frontLeft, frontRight, backLeft, backRight;
     private final DcMotorEx[] all;
+    /** The last powers sent: front left, front right, back left, back right. */
+    public final double[] powers = new double[4];
 
     public MecanumDrive(HardwareMap map) {
         frontLeft = Hw.driveMotor(map, RobotConfig.FRONT_LEFT, true, true);
@@ -48,10 +50,11 @@ public class MecanumDrive {
         double br = forward - left + turn;
         double max = Math.max(1.0, Math.max(Math.max(Math.abs(fl), Math.abs(fr)),
                 Math.max(Math.abs(bl), Math.abs(br))));
-        frontLeft.setPower(fl / max);
-        frontRight.setPower(fr / max);
-        backLeft.setPower(bl / max);
-        backRight.setPower(br / max);
+        powers[0] = fl / max;
+        powers[1] = fr / max;
+        powers[2] = bl / max;
+        powers[3] = br / max;
+        for (int i = 0; i < all.length; i++) all[i].setPower(powers[i]);
     }
 
     /**

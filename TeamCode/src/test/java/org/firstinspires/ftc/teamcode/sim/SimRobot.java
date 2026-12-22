@@ -338,6 +338,7 @@ public class SimRobot {
         @Override public synchronized void start() {}
         @Override public synchronized void stop() {}
         @Override public boolean isConnected() { return true; }
+        @Override public String getConnectionInfo() { return "sim:127.0.0.1"; }
         @Override public synchronized void setPollRateHz(int hz) {}
         @Override public boolean pipelineSwitch(int index) { pipeline = index; return true; }
 

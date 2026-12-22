@@ -12,6 +12,7 @@ import org.firstinspires.ftc.teamcode.util.Hw;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Owns the Limelight 3A. Two jobs, one pipeline at a time:
@@ -25,6 +26,7 @@ public class Vision {
 
     private final Limelight3A limelight;
     private Mode mode = null;
+    private String sees = "";
     public final PollenTracker pollen = new PollenTracker();
 
     /** Where our upward CELL is. */
@@ -47,6 +49,16 @@ public class Vision {
 
     public Mode getMode() { return mode; }
 
+    /** What the camera found in the last picture, in words. */
+    public String sees() { return sees; }
+
+    /** The camera's network address (for its live video), or null. */
+    public String address() {
+        if (limelight == null) return null;
+        String info = limelight.getConnectionInfo(); // looks like "eth1:172.29.0.1"
+        return info == null ? null : info.substring(info.lastIndexOf(':') + 1);
+    }
+
     public void setMode(Mode m) {
         if (limelight == null || m == mode) return;
         mode = m;
@@ -68,6 +80,10 @@ public class Vision {
         return RobotConfig.CAMERA_UPSIDE_DOWN ? -tx : tx;
     }
 
+    private static String side(double tx) {
+        return String.format(Locale.US, "%.0f° %s", Math.abs(tx), tx < 0 ? "left" : "right");
+    }
+
     // ---------------------------------------------------------------- pollen
     /** Call every loop while in POLLEN mode. Returns the group of pollen to drive to, or null. */
     public PollenTracker.Target updatePollen() {
@@ -82,7 +98,9 @@ public class Vision {
                         d.getTargetArea(), d.getConfidence()));
             }
         }
-        return pollen.update(balls);
+        PollenTracker.Target target = pollen.update(balls);
+        sees = balls.size() + " POLLEN" + (target == null ? "" : ", driving to one " + side(target.tx));
+        return target;
     }
 
     // ---------------------------------------------------------------- hive
@@ -93,6 +111,7 @@ public class Vision {
     public HiveTarget updateHive(Alliance alliance) {
         setMode(Mode.APRILTAG);
         LLResult r = fresh();
+        sees = "no HIVE tags";
         if (r == null) return null;
         List<LLResultTypes.FiducialResult> tags = r.getFiducialResults();
         if (tags == null) tags = Collections.emptyList();
@@ -113,7 +132,9 @@ public class Vision {
             if (best < 0 || sumTy[c] / count[c] > sumTy[best] / count[best]) best = c;
         }
         if (best < 0) return null;
-        return new HiveTarget(sumTx[best] / count[best], sumTy[best] / count[best], count[best]);
+        HiveTarget hive = new HiveTarget(sumTx[best] / count[best], sumTy[best] / count[best], count[best]);
+        sees = "upward CELL " + side(hive.tx) + " (" + hive.tagCount + (hive.tagCount == 1 ? " tag)" : " tags)");
+        return hive;
     }
 
     public void stop() {

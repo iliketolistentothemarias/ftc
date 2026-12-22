@@ -18,7 +18,7 @@ public class AutoSimpleLeave extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        Robot robot = new Robot(hardwareMap);
+        Robot robot = new Robot(this);
         AutoActions auto = new AutoActions(this, robot, Alliance.RED); // the alliance does not matter here
         telemetry.addLine("Drives " + (int) DISTANCE_IN + " in straight forward, then stops.");
         robot.addTelemetry(telemetry);

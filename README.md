@@ -205,6 +205,11 @@ TeamCode/src/main/java/org/firstinspires/ftc/teamcode/
 │   ├── AutoActions.java     ← the building blocks: driveTo, aimAtHive, launch, collectPollen
 │   └── AutoMenu.java        ← the choices during INIT
 │
+├── dashboard/               ← the live page on the laptop (see section 7)
+│   ├── Dashboard.java       ← remembers what the robot is doing
+│   ├── DashboardServer.java ← adds the page to the hub's web server
+│   └── RemoteControls.java  ← the page's buttons, with the safety stops
+│
 ├── opmodes/                 ← the match programs
 │   ├── AutoRed / AutoBlue       (both run BioBuzzAuto.java: start reading at runAuto())
 │   ├── AutoSimpleLeave          (the backup Auto)
@@ -213,6 +218,7 @@ TeamCode/src/main/java/org/firstinspires/ftc/teamcode/
 ├── tests/                   ← one test program per robot part (see section 7)
 └── util/                    ← small helpers
 
+TeamCode/src/main/assets/dashboard.html  ← the dashboard page itself
 TeamCode/src/test/           ← the robot simulator (runs on a laptop)
 limelight/model/             ← the pollen-detecting neural network to upload to the Limelight
 ```
@@ -278,6 +284,29 @@ All of them are in the TeleOp list, group **Tests**. Each one shows its buttons 
 | **08: Hive Aim** | near the HIVE | Hold A: turns to the upward CELL | `AIM_TURN_KP`, `AIM_TX_OFFSET_DEG` |
 | **09: Collect Pollen** | balls on the floor | Finds and picks up balls. **Count them yourself:** never more than the screen says | `CHASE_STOP_AREA`, `REACH_SIDE_BALLS` |
 | **10: Auto Steps** | on the field | Runs the real Auto one step at a time | Fix `FieldPoses.java` |
+| **11: Dashboard Control** | clear space | Move the robot from the laptop (see below) | |
+
+### Watch the robot live on a laptop
+1. Join the hub's Wi-Fi (`39734-RC`). The laptop has no internet while it is on this Wi-Fi.
+2. Open **`http://192.168.43.1:8080/dashboard`**.
+3. Start any program on the Driver Hub.
+
+You see the robot and its path on a field map, the camera, speed, heading, launcher rpm, wheel power and ticks, odometry status, battery, and a list of what happened. **Save as CSV** keeps the numbers.
+
+**To move the robot from the laptop,** start **Test 11: Dashboard Control**, then tick **Turn on** in the page. You can drive (W A S D, Q and E turn), run the intake and launcher, aim at the HIVE, chase POLLEN, or click the map and hold **Drive there**.
+- First tell it where it is: click its spot on the map, then press **Robot is here**.
+- Moving is **hold to run**. Let go, close the page or lose the Wi-Fi, and the robot stops in under half a second. It never starts again by itself.
+- Somebody must stand at the Driver Hub, ready to press **STOP**. The page can't replace that.
+- In every other program, the page can only watch.
+- **Practice only.** In a match, only the Driver Station may be connected to the robot, so close the page and leave the hub's Wi-Fi.
+
+**No video?** The page asks the Limelight for it on port 5800 (`CAMERA_VIDEO_PORT`). Not tried on our real camera yet.
+
+**Try the page without a robot:**
+```bash
+./gradlew :TeamCode:dashboardDemo
+```
+Then open `http://localhost:8090/dashboard`. Add `--args=auto` to watch the RED Auto.
 
 **Limelight setup (once):** plug it into a laptop and open `http://limelight.local:5801`.
 - **Pipeline 0:** AprilTag, family 36h11.

@@ -19,10 +19,12 @@ abstract class RobotTest extends LinearOpMode {
     protected abstract void testLoop();
     /** Optional: runs during INIT (to pick options). */
     protected void initLoop() {}
+    /** Optional: runs once at the very end. */
+    protected void onStop() {}
 
     @Override
     public final void runOpMode() {
-        robot = new Robot(hardwareMap);
+        robot = new Robot(this);
         pad = new Buttons(gamepad1);
         while (opModeInInit()) {
             robot.update();
@@ -39,6 +41,7 @@ abstract class RobotTest extends LinearOpMode {
             telemetry.update();
         }
         robot.stopAll();
+        onStop();
         robot.vision.stop();
     }
 

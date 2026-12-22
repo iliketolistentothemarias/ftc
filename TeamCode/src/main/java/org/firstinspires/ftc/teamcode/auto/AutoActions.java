@@ -8,6 +8,7 @@ import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.control.Assist;
 import org.firstinspires.ftc.teamcode.control.PoseController;
+import org.firstinspires.ftc.teamcode.dashboard.Dashboard;
 import org.firstinspires.ftc.teamcode.util.Alliance;
 import org.firstinspires.ftc.teamcode.util.Pose2d;
 import org.firstinspires.ftc.teamcode.vision.PollenTracker;
@@ -87,6 +88,7 @@ public class AutoActions {
         String action = "Drive to " + name;
         ElapsedTime timer = new ElapsedTime();
         ElapsedTime onTarget = new ElapsedTime();
+        Dashboard.setTarget(target);
         while (running(action)) {
             if (stopEarly.getAsBoolean()) return finish(action, Result.DONE);
             if (!PoseController.driveTo(robot.drive, robot.pose(), target, maxPower)) onTarget.reset();
@@ -225,6 +227,7 @@ public class AutoActions {
 
     private Result finish(String action, Result result) {
         robot.drive.stop();
+        Dashboard.setTarget(null);
         if (action.equals("Launch")) { // never leave the feeder running
             robot.launcher.feedOff();
             robot.intake.stop();
@@ -236,6 +239,7 @@ public class AutoActions {
     /** Shown on the Driver Station and saved in the robot log (tag "Auto"). */
     public void note(String text) {
         lastResult = text;
+        Dashboard.event(text);
         RobotLog.ii("Auto", "%.1f s  %s  at %s", seconds(), text, robot.pose());
     }
 

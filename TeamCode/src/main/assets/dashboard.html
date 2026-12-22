@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LionBots Dashboard</title>
+<!-- Everything is in this one file because a laptop on the robot's Wi-Fi has no internet. -->
+<style>
+:root {
+  color-scheme: light;
+  --page: #f1f1ee; --card: #ffffff; --line: #dddcd6; --ink: #191919; --soft: #666666;
+  --series: #257de0; --trail: #257de0; --honey: #f2a600; --honey-ink: #191919;
+  --red-side: #ec464714; --blue-side: #257de014; --tile: #d3d1ca;
+  --good: #008a17; --bad: #c92a2b; --bad-ink: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #111110; --card: #191919; --line: #33322f; --ink: #efefef; --soft: #9c9c9c;
+    --series: #338ced; --trail: #338ced; --honey: #d28e05; --honey-ink: #111110;
+    --red-side: #eb62631c; --blue-side: #338ced1c; --tile: #45433f;
+    --good: #0aac23; --bad: #d8393b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
+.num { font-variant-numeric: tabular-nums; }
+.soft { color: var(--soft); }
+
+header { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
+  padding: 10px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+#program { font-size: 17px; font-weight: 650; }
+#state::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; background: var(--soft); }
+#state[data-s="running"]::before { background: var(--good); }
+#state[data-s="init"]::before { background: var(--honey); }
+#state[data-s="lost"]::before { background: var(--bad); }
+#stop { margin-left: auto; background: var(--bad); color: var(--bad-ink); border: 0; border-radius: 8px; padding: 9px 22px; font-weight: 700; cursor: pointer; }
+#banner { padding: 9px 16px; background: var(--honey); color: var(--honey-ink); font-weight: 550; }
+#banner[hidden], #stop[hidden] { display: none; }
+
+main { display: grid; gap: 12px; padding: 12px; grid-template-columns: minmax(340px, 1.15fr) minmax(300px, 1fr) minmax(280px, .85fr); align-items: start; max-width: 1700px; margin: 0 auto; }
+.col { display: grid; gap: 12px; min-width: 0; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+@media (max-width: 1080px) { main { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 720px) { main { grid-template-columns: 1fr; } }
+
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.bar h2 { margin: 0; }
+.btn { background: transparent; border: 1px solid var(--line); border-radius: 7px; padding: 5px 11px; cursor: pointer; }
+.btn:hover { border-color: var(--soft); }
+#map { width: 100%; aspect-ratio: 1; display: block; border-radius: 6px; cursor: crosshair; }
+#pose { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.big { font-size: 24px; font-weight: 620; line-height: 1.15; }
+
+#video { position: relative; background: #000; border-radius: 6px; aspect-ratio: 4 / 3; overflow: hidden; display: grid; place-items: center; }
+#video img { width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; }
+#video p { color: #bbb; margin: 0; padding: 20px; text-align: center; }
+#sees { margin: 8px 0 0; }
+
+#remote fieldset { border: 0; padding: 0; margin: 0; }
+#remote fieldset:disabled { opacity: .42; }
+#remote fieldset:disabled button { cursor: not-allowed; }
+.switch { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 550; }
+.switch input { width: 18px; height: 18px; accent-color: var(--honey); }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 8px; }
+.hold { touch-action: none; user-select: none; -webkit-user-select: none; background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: 10px 6px; cursor: pointer; font-weight: 550; }
+.hold small { display: block; font-weight: 400; color: var(--soft); }
+.hold:hover:enabled { border-color: var(--soft); }
+.hold.down, .toggle[aria-pressed="true"] { background: var(--honey); border-color: var(--honey); color: var(--honey-ink); }
+.hold.down small, .toggle[aria-pressed="true"] small { color: inherit; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.slide { display: grid; grid-template-columns: 82px 1fr 66px; gap: 8px; align-items: center; margin: 10px 0; }
+.slide input { width: 100%; accent-color: var(--honey); }
+.slide output { text-align: right; }
+.group { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fields input { width: 62px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--page); }
+.fields select { padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--page); }
+#remoteNote { margin: 8px 0 0; }
+:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 5px 0; border-top: 1px solid var(--line); text-align: right; font-weight: 400; }
+th { color: var(--soft); }
+td:first-child, th:first-child { text-align: left; }
+tr:first-child > * { border-top: 0; }
+.power { position: relative; display: inline-block; width: 74px; height: 8px; background: var(--tile); border-radius: 2px; margin-right: 8px; vertical-align: 1px; }
+.power i { position: absolute; top: 0; bottom: 0; background: var(--series); border-radius: 2px; }
+.power::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--soft); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 0; }
+dt { color: var(--soft); } dd { margin: 0; text-align: right; }
+
+.chart { position: relative; margin-top: 14px; }
+.chart:first-of-type { margin-top: 0; }
+.chart header { all: unset; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
+.chart canvas { width: 100%; height: 88px; display: block; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--card); border-radius: 5px; padding: 3px 8px; font-size: 12px; white-space: nowrap; top: 20px; }
+#log { margin: 0; padding: 0; list-style: none; max-height: 220px; overflow: auto; }
+#log li { display: grid; grid-template-columns: 58px 1fr; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); }
+#log li:first-child { border-top: 0; }
+</style>
+</head>
+<body>
+<header>
+  <span id="program">Connecting…</span>
+  <span id="state" data-s="lost">No data yet</span>
+  <span class="num"><span class="soft">Battery</span> <b id="battery">–</b></span>
+  <span class="num"><span class="soft">Loop</span> <b id="loop">–</b></span>
+  <button id="stop" title="Also: Esc or Space" hidden>STOP MOVING</button>
+</header>
+<div id="banner" role="status" hidden></div>
+
+<main>
+  <div class="col">
+    <section>
+      <div class="bar"><h2>Field map</h2>
+        <span class="fields"><label class="soft" for="alliance">Alliance</label>
+          <select id="alliance"><option value="RED">Red</option><option value="BLUE">Blue</option></select>
+          <button class="btn" id="clear">Clear path</button></span></div>
+      <canvas id="map" aria-label="Map of the field with the robot and its path"></canvas>
+      <div id="pose" class="num">
+        <div><div class="soft">x</div><div class="big" id="px">–</div></div>
+        <div><div class="soft">y</div><div class="big" id="py">–</div></div>
+        <div><div class="soft">Heading</div><div class="big" id="ph">–</div></div>
+      </div>
+      <p class="soft" id="mapNote" style="margin:8px 0 0">Click the map to pick a spot. Inches from the field's center.</p>
+    </section>
+    <section><h2>What happened</h2><ul id="log" class="num"></ul></section>
+  </div>
+
+  <div class="col">
+    <section>
+      <div class="bar"><h2>Camera</h2><button class="btn" id="cameraToggle" aria-pressed="true">Turn video off</button></div>
+      <div id="video"><p id="videoNote">Waiting for the camera…</p><img id="img" alt="Live video from the robot" hidden></div>
+      <p id="sees" class="soft">–</p>
+    </section>
+    <section>
+      <h2>Last 30 seconds</h2>
+      <div id="charts"></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section id="remote">
+      <div class="bar"><h2>Remote control</h2>
+        <label class="switch"><input type="checkbox" id="enable" disabled> Turn on</label></div>
+      <p id="remoteNote" class="soft"></p>
+      <fieldset id="controls" disabled>
+        <div class="pad">
+          <button class="hold" data-turn="1">⟲<small>Q</small></button>
+          <button class="hold" data-forward="1">Forward<small>W</small></button>
+          <button class="hold" data-turn="-1">⟳<small>E</small></button>
+          <button class="hold" data-left="1">Left<small>A</small></button>
+          <button class="hold" data-forward="-1">Back<small>S</small></button>
+          <button class="hold" data-left="-1">Right<small>D</small></button>
+        </div>
+        <div class="slide"><label for="power">Power</label><input id="power" type="range" min="10" max="100" step="5" value="30"><output id="powerOut" class="num">30%</output></div>
+        <div class="pair">
+          <button class="hold" data-move="AIM_AT_HIVE">Aim at HIVE<small>hold</small></button>
+          <button class="hold" data-move="CHASE_POLLEN">Chase POLLEN<small>hold</small></button>
+        </div>
+        <div class="group">
+          <div class="pair" style="margin-top:0">
+            <button class="hold" data-intake="1">Intake in<small>hold</small></button>
+            <button class="hold" data-intake="-1">Intake out<small>hold</small></button>
+            <button class="hold toggle" id="launcher" aria-pressed="false">Launcher<small>on / off</small></button>
+            <button class="hold" data-feed="1">Launch<small>hold, launcher on</small></button>
+          </div>
+          <div class="slide"><label for="rpm">Launch rpm</label><input id="rpm" type="range" min="500" max="5000" step="50" value="2700"><output id="rpmOut" class="num">2700</output></div>
+        </div>
+        <div class="group">
+          <div class="fields num"><b>Spot</b>
+            <label>x <input id="sx" type="number" min="-72" max="72" value="0"></label>
+            <label>y <input id="sy" type="number" min="-72" max="72" value="0"></label>
+            <label>° <input id="sh" type="number" min="-180" max="180" value="0"></label></div>
+          <div class="pair">
+            <button class="hold" data-move="DRIVE_TO">Drive there<small>hold</small></button>
+            <button class="btn" id="setHere">Robot is here<br><small class="soft">fixes its position</small></button>
+          </div>
+        </div>
+        <div class="group"><label class="switch" style="font-weight:400"><input type="checkbox" id="pollen"> Camera looks for POLLEN (off = HIVE tags)</label></div>
+      </fieldset>
+    </section>
+    <section>
+      <h2>Wheels</h2>
+      <table class="num"><thead><tr><th></th><th>Power</th><th>Ticks</th><th>Ticks/s</th></tr></thead><tbody id="wheels"></tbody></table>
+    </section>
+    <section>
+      <div class="bar"><h2>Readings</h2><button class="btn" id="save">Save as CSV</button></div>
+      <dl class="num" id="readings"></dl>
+    </section>
+  </div>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const fixed = (v, digits) => v == null ? '–' : v.toFixed(digits);
+
+// ---------------------------------------------------------------- live data
+const SAMPLE = {ms: 0, x: 1, y: 2, h: 3, speed: 4, rpm: 5, targetRpm: 6, loopMs: 7, jumped: 8};
+const KEEP = 12000; // 10 minutes
+let last = 0, boot = 0, run = -1, samples = [], now = {}, spots = {}, live = false, trailFrom = 0;
+
+async function poll() {
+  try {
+    const r = await fetch('/dashboard/data?since=' + last, {signal: AbortSignal.timeout(1500)});
+    if (!r.ok) throw new Error(r.status);
+    take(await r.json());
+    if (!live) startVideo(); // the video does not come back by itself after a lost connection
+    live = true;
+  } catch (e) {
+    if (live || last === 0) lostRobot();
+    live = false;
+  }
+  setTimeout(poll, live ? 100 : 700);
+}
+
+function take(d) {
+  if (d.boot !== boot) { // first time, or the robot's app restarted: forget everything and ask for all of it
+    const first = last === 0;
+    boot = d.boot; run = -1; last = 0; $('log').replaceChildren();
+    if (!first) return;
+  }
+  if (d.run !== run) { run = d.run; samples = []; trailFrom = 0; now = {}; }
+  last = d.last;
+  if (d.spots) spots = d.spots;
+  samples.push(...d.samples);
+  if (samples.length > KEEP) { const cut = samples.length - KEEP; samples.splice(0, cut); trailFrom = Math.max(0, trailFrom - cut); }
+  now = d.now;
+  for (const [ms, text] of d.events) {
+    const li = document.createElement('li'), t = document.createElement('span'), what = document.createElement('span');
+    t.className = 'soft'; t.textContent = (ms / 1000).toFixed(1) + ' s'; what.textContent = text;
+    li.append(t, what);
+    $('log').prepend(li);
+    while ($('log').children.length > 200) $('log').lastChild.remove();
+  }
+  show(d);
+}
+
+function lostRobot() {
+  $('state').dataset.s = 'lost';
+  $('state').textContent = 'Not connected';
+  banner('Can\'t reach the robot. Is this computer on the robot\'s Wi-Fi? Trying again…');
+  turnOffRemote();
+  $('enable').disabled = $('stop').hidden = true;
+  note(offNote = CLEAR);
+}
+
+function banner(text) { $('banner').hidden = !text; $('banner').textContent = text || ''; }
+
+function show(d) {
+  $('program').textContent = d.program || 'No program yet';
+  $('state').dataset.s = d.state;
+  $('state').textContent = {running: 'Running', init: 'Ready, press START on the Driver Hub', stopped: 'Not running'}[d.state];
+  const low = now.battery && now.battery < 12;
+  $('battery').textContent = now.battery ? fixed(now.battery, 1) + ' V' + (low ? ' (low)' : '') : '–';
+  $('loop').textContent = now.loopMs == null ? '–' : Math.round(now.loopMs) + ' ms';
+  const problems = [];
+  if (now.missing && now.missing.length) problems.push('Not found in the robot configuration: ' + now.missing.join(', '));
+  if (d.state === 'stopped') problems.push('No program is running. Start one on the Driver Hub.');
+  banner(problems.join('   '));
+
+  const p = now.pose;
+  $('px').textContent = p ? fixed(p.x, 1) + '″' : '–';
+  $('py').textContent = p ? fixed(p.y, 1) + '″' : '–';
+  $('ph').textContent = p ? fixed(p.h, 0) + '°' : '–';
+  const cam = now.camera;
+  $('sees').textContent = !cam ? '–' : !cam.present ? 'No Limelight in the robot configuration.' : 'Sees: ' + (cam.sees || 'nothing yet');
+  showWheels(); showReadings();
+
+  $('enable').disabled = $('stop').hidden = !d.remote; // no STOP button where it could not stop anything
+  if (!d.remote) { if (remoteOn()) turnOffRemote(); note('To use this, start "Test 11: Dashboard Control" on the Driver Hub. In every other program you can only watch.'); }
+  else if (!remoteOn()) note(offNote);
+}
+
+function showWheels() {
+  const rows = (now.wheels || []).map(w => {
+    const tr = document.createElement('tr'), name = document.createElement('td'), power = document.createElement('td'),
+      ticks = document.createElement('td'), speed = document.createElement('td'), meter = document.createElement('span'), fill = document.createElement('i');
+    name.textContent = w.name; ticks.textContent = w.ticks; speed.textContent = fixed(w.ticksPerSecond, 0);
+    meter.className = 'power';
+    fill.style.width = Math.abs(w.power) * 50 + '%';
+    fill.style.left = w.power < 0 ? 50 + w.power * 50 + '%' : '50%';
+    meter.append(fill); power.append(meter, fixed(w.power * 100, 0) + '%');
+    tr.append(name, power, ticks, speed);
+    return tr;
+  });
+  $('wheels').replaceChildren(...rows);
+}
+
+function showReadings() {
+  const o = now.odometry, t = now.target, l = now.launcher, i = now.intake, list = [];
+  if (o) {
+    list.push(['Position from', o.source], ['Odometry', o.status]);
+    if (o.forwardPod != null) list.push(['Forward pod', o.forwardPod + ' ticks'], ['Sideways pod', o.sidewaysPod + ' ticks']);
+  }
+  list.push(['To the target', t ? fixed(t.distance, 1) + '″, turn ' + fixed(t.turn, 0) + '°' : 'no target']);
+  if (l) list.push(['Launcher', !l.present ? 'not found' : fixed(l.rpm, 0) + ' of ' + fixed(l.targetRpm, 0) + ' rpm' + (l.ready ? ', ready' : '') + (l.feeding ? ', launching' : '')]);
+  if (i) list.push(['Intake', !i.present ? 'not found' : i.power > 0 ? 'in' : i.power < 0 ? 'out' : 'off']);
+  $('readings').replaceChildren(...list.flatMap(([a, b]) => {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = a; dd.textContent = b;
+    return [dt, dd];
+  }));
+}
+
+$('save').onclick = () => {
+  const lines = ['ms,x_in,y_in,heading_deg,speed_in_per_s,launcher_rpm,launcher_target_rpm,loop_ms'];
+  for (const s of samples) lines.push(s.slice(0, 8).join(','));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\n')], {type: 'text/csv'}));
+  a.download = 'robot-run-' + run + '.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+// ---------------------------------------------------------------- drawing
+function fit(canvas) {
+  const k = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); }
+  const c = canvas.getContext('2d');
+  c.setTransform(k, 0, 0, k, 0, 0);
+  c.clearRect(0, 0, w, h);
+  return [c, w, h];
+}
+
+function drawMap() {
+  const [c, w] = fit($('map')), k = w / 144, X = x => (x + 72) * k, Y = y => (72 - y) * k;
+  c.fillStyle = css('--red-side'); c.fillRect(0, 0, w / 2, w);
+  c.fillStyle = css('--blue-side'); c.fillRect(w / 2, 0, w / 2, w);
+  c.strokeStyle = css('--tile'); c.lineWidth = 1;
+  for (let i = 1; i < 6; i++) { const a = i * 24 * k; line(c, a, 0, a, w); line(c, 0, a, w, a); }
+  c.strokeStyle = css('--soft'); c.lineWidth = 1.5; line(c, w / 2, 0, w / 2, w);
+  c.strokeRect(.75, .75, w - 1.5, w - 1.5);
+  c.font = '11px system-ui'; c.fillStyle = css('--soft'); c.textAlign = 'left';
+  c.fillText('RED', 8, 16); c.textAlign = 'right'; c.fillText('BLUE', w - 8, 16);
+  c.textAlign = 'center'; c.fillText('audience', w / 2 + 34, w - 7);
+
+  for (const s of spots[$('alliance').value] || []) {
+    c.strokeStyle = css('--soft'); c.lineWidth = 1.5;
+    circle(c, X(s.x), Y(s.y), 4); c.stroke();
+    c.fillStyle = css('--soft'); c.fillText(s.name, X(s.x), Y(s.y) + 17);
+  }
+
+  c.strokeStyle = css('--trail'); c.lineWidth = 2; c.lineJoin = c.lineCap = 'round'; c.beginPath();
+  for (let i = trailFrom; i < samples.length; i++) {
+    const s = samples[i], start = i === trailFrom || s[SAMPLE.jumped];
+    c[start ? 'moveTo' : 'lineTo'](X(s[1]), Y(s[2]));
+  }
+  c.stroke();
+
+  const picked = {x: +$('sx').value, y: +$('sy').value, h: +$('sh').value};
+  if (remoteOn()) arrow(c, X(picked.x), Y(picked.y), picked.h, 9 * k, css('--soft'));
+  const s = samples[samples.length - 1];
+  if (!s) return;
+  if (now.target) {
+    c.strokeStyle = css('--ink'); c.lineWidth = 1.5; c.setLineDash([6, 4]);
+    line(c, X(s[1]), Y(s[2]), X(now.target.x), Y(now.target.y)); c.setLineDash([]);
+    arrow(c, X(now.target.x), Y(now.target.y), now.target.h, 9 * k, css('--ink'));
+  }
+  const half = 9 * k;
+  c.save(); c.translate(X(s[1]), Y(s[2])); c.rotate(-s[3] * Math.PI / 180);
+  c.fillStyle = css('--honey'); c.strokeStyle = css('--card'); c.lineWidth = 2;
+  c.beginPath(); c.roundRect(-half, -half, half * 2, half * 2, 4); c.fill(); c.stroke();
+  c.fillStyle = css('--honey-ink'); c.beginPath(); c.moveTo(half * .72, 0); c.lineTo(half * .1, -half * .45); c.lineTo(half * .1, half * .45); c.fill();
+  c.restore();
+}
+function line(c, x1, y1, x2, y2) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+function circle(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, 7); }
+function arrow(c, x, y, deg, size, color) {
+  c.save(); c.translate(x, y); c.rotate(-deg * Math.PI / 180); c.strokeStyle = color; c.lineWidth = 1.5;
+  c.setLineDash([5, 4]); c.strokeRect(-size, -size, size * 2, size * 2); c.setLineDash([]);
+  line(c, 0, 0, size, 0); line(c, size, 0, size - 5, -4); line(c, size, 0, size - 5, 4); c.restore();
+}
+
+const CHARTS = [
+  {title: 'Speed', unit: 'in/s', at: SAMPLE.speed, min: 0, max: 40},
+  {title: 'Heading', unit: '°', at: SAMPLE.h, min: -180, max: 180, wraps: true},
+  {title: 'Launcher', unit: 'rpm', at: SAMPLE.rpm, min: 0, max: 3000, target: SAMPLE.targetRpm},
+  {title: 'Loop time (lower is better)', unit: 'ms', at: SAMPLE.loopMs, min: 0, max: 40},
+];
+const SPAN = 30000;
+for (const ch of CHARTS) {
+  const box = document.createElement('div'), head = document.createElement('header'), name = document.createElement('span');
+  box.className = 'chart'; name.className = 'soft'; name.textContent = ch.title;
+  ch.value = document.createElement('b'); ch.value.className = 'num';
+  ch.canvas = document.createElement('canvas'); ch.canvas.setAttribute('aria-label', ch.title + ' over the last 30 seconds');
+  ch.tip = document.createElement('div'); ch.tip.className = 'tip num'; ch.tip.hidden = true;
+  head.append(name, ch.value); box.append(head, ch.canvas, ch.tip); $('charts').append(box);
+  ch.canvas.onpointermove = e => CHARTS.forEach(o => o.hover = e.offsetX);
+  ch.canvas.onpointerleave = () => CHARTS.forEach(o => o.hover = null);
+}
+
+function drawChart(ch) {
+  const [c, w, h] = fit(ch.canvas), left = 38, bottom = h - 5, top = 7;
+  const end = samples.length ? samples[samples.length - 1][0] : 0;
+  let from = samples.length; while (from > 0 && samples[from - 1][0] >= end - SPAN) from--;
+  const shown = samples.slice(from);
+  let max = ch.max;
+  if (!ch.wraps) for (const s of shown) max = Math.max(max, s[ch.at] || 0, ch.target ? s[ch.target] || 0 : 0);
+  if (max > ch.max) { const step = Math.pow(10, Math.floor(Math.log10(max))) / 2; max = Math.ceil(max / step) * step; }
+  const X = ms => left + (w - left - 5) * (1 - (end - ms) / SPAN), Y = v => bottom - (bottom - top) * (v - ch.min) / (max - ch.min);
+  c.font = '11px system-ui'; c.textAlign = 'right'; c.textBaseline = 'middle'; c.lineWidth = 1;
+  for (const v of [ch.min, (ch.min + max) / 2, max]) {
+    c.strokeStyle = css('--line'); line(c, left, Y(v), w, Y(v)); c.fillStyle = css('--soft'); c.fillText(v.toLocaleString(), left - 6, Y(v));
+  }
+  const path = at => {
+    c.beginPath(); let open = false, before = null;
+    for (const s of shown) {
+      const v = s[at];
+      if (v == null) { open = false; continue; }
+      if (ch.wraps && before != null && Math.abs(v - before) > 180) open = false;
+      c[open ? 'lineTo' : 'moveTo'](X(s[0]), Y(v)); open = true; before = v;
+    }
+    c.stroke();
+  };
+  if (ch.target) { c.strokeStyle = css('--soft'); c.lineWidth = 1.5; c.setLineDash([6, 4]); path(ch.target); c.setLineDash([]); }
+  c.strokeStyle = css('--series'); c.lineWidth = 2; c.lineJoin = 'round'; path(ch.at);
+  const newest = shown[shown.length - 1];
+  ch.value.textContent = !newest ? '–' : fixed(newest[ch.at], 0) + ' ' + ch.unit + (ch.target && newest[ch.target] ? ' (target ' + fixed(newest[ch.target], 0) + ', dashed)' : '');
+  ch.tip.hidden = ch.hover == null || !shown.length;
+  if (!ch.tip.hidden) {
+    const s = shown.reduce((a, b) => Math.abs(X(b[0]) - ch.hover) < Math.abs(X(a[0]) - ch.hover) ? b : a), x = X(s[0]);
+    c.strokeStyle = css('--soft'); c.lineWidth = 1; line(c, x, top, x, bottom);
+    ch.tip.textContent = fixed(s[ch.at], 1) + ' ' + ch.unit + (ch.target ? ', target ' + fixed(s[ch.target], 0) : '') + '  ·  ' + (s[0] / 1000).toFixed(1) + ' s';
+    ch.tip.style.left = Math.max(0, Math.min(w - ch.tip.offsetWidth, x - ch.tip.offsetWidth / 2)) + 'px';
+  }
+}
+function draw() { drawMap(); CHARTS.forEach(drawChart); requestAnimationFrame(draw); }
+
+$('clear').onclick = () => { trailFrom = Math.max(0, samples.length - 1); };
+$('map').onclick = e => {
+  const k = 144 / $('map').clientWidth, clamp = v => Math.round(Math.max(-63, Math.min(63, v)));
+  let x = clamp(e.offsetX * k - 72), y = clamp(72 - e.offsetY * k), name = '';
+  for (const s of spots[$('alliance').value] || []) { // a click on a named spot picks exactly that spot
+    if (Math.hypot(s.x - x, s.y - y) < 5) { x = s.x; y = s.y; $('sh').value = s.h; name = s.name + ' '; }
+  }
+  $('sx').value = x; $('sy').value = y;
+  $('mapNote').textContent = 'Picked ' + name + '(' + x + ', ' + y + ').' + (remoteOn() ? ' Hold "Drive there" to go.' : '');
+};
+
+// ---------------------------------------------------------------- camera
+let videoOn = true;
+function startVideo() { if (videoOn) $('img').src = '/dashboard/camera?' + Date.now(); }
+$('img').onload = () => { $('img').hidden = false; };
+$('img').onerror = async () => {
+  $('img').hidden = true;
+  if (!videoOn) return;
+  $('videoNote').textContent = now.camera && !now.camera.present ? 'No camera on the robot. Name it "limelight" in Configure Robot.' : 'No video yet. Trying again…';
+  setTimeout(startVideo, 3000);
+};
+$('cameraToggle').onclick = () => {
+  videoOn = !videoOn;
+  $('cameraToggle').textContent = videoOn ? 'Turn video off' : 'Turn video on';
+  $('cameraToggle').setAttribute('aria-pressed', videoOn);
+  if (videoOn) startVideo(); else { $('img').removeAttribute('src'); $('img').hidden = true; $('videoNote').textContent = 'Video is off'; }
+};
+
+// ---------------------------------------------------------------- remote control
+const client = Math.random().toString(36).slice(2), KEYS = {w: '[data-forward="1"]', s: '[data-forward="-1"]', a: '[data-left="1"]', d: '[data-left="-1"]', q: '[data-turn="1"]', e: '[data-turn="-1"]'};
+const held = new Set();
+let sent = 0, position = null, launcherOn = false;
+const CLEAR = 'Clear the space around the robot, then turn this on. Keep somebody at the Driver Hub.';
+let offNote = CLEAR; // shown while remote control is off
+const remoteOn = () => $('enable').checked;
+const note = text => { $('remoteNote').textContent = text; };
+
+function letGo() {
+  held.forEach(b => b.classList.remove('down')); held.clear();
+  launcherOn = false; $('launcher').setAttribute('aria-pressed', false);
+}
+function turnOffRemote() { letGo(); position = null; $('enable').checked = false; $('controls').disabled = true; }
+
+function buttons() {
+  const b = {client, n: ++sent, move: 'NONE', forward: 0, left: 0, turn: 0, intake: 0, feed: 0, launcher: launcherOn ? 1 : 0,
+    rpm: $('rpm').value, power: $('power').value / 100, alliance: $('alliance').value, pollen: $('pollen').checked ? 1 : 0,
+    x: $('sx').value, y: $('sy').value, h: $('sh').value};
+  for (const el of held) {
+    const d = el.dataset;
+    if (d.move) b.move = d.move;
+    for (const k of ['forward', 'left', 'turn', 'intake', 'feed']) if (d[k]) b[k] += +d[k];
+  }
+  if (b.move === 'NONE' && (b.forward || b.left || b.turn)) b.move = 'STICKS';
+  if (position) { b.setX = position[0]; b.setY = position[1]; b.setH = position[2]; position = null; }
+  return b;
+}
+
+async function send(b) {
+  const r = await fetch('/dashboard/control?' + new URLSearchParams(b), {method: 'POST', headers: {'X-Dashboard': '1'}, signal: AbortSignal.timeout(350)});
+  return r.text();
+}
+async function control() {
+  if (remoteOn()) {
+    try {
+      const answer = await send(buttons());
+      if (answer === 'busy') { turnOffRemote(); note(offNote = 'Another computer is in control. Turn it off there first.'); }
+      else if (answer === 'closed') turnOffRemote();
+      else if (answer === 'let go' && (held.size || launcherOn)) { letGo(); note('The connection dropped for a moment, so the robot stopped. Press the button again.'); }
+    } catch (e) { letGo(); note('The robot is not answering, so it stopped. Trying again…'); }
+  }
+  setTimeout(control, 80);
+}
+
+function stopMoving() {
+  const wasOn = remoteOn();
+  turnOffRemote();
+  if (!wasOn) return;
+  send(buttons()).catch(() => {}); // "nothing pressed", right away
+  note(offNote = 'Stopped. Turn remote control on to go again.');
+}
+$('stop').onclick = stopMoving;
+$('enable').onchange = () => { if (remoteOn()) { $('controls').disabled = false; offNote = CLEAR; note('Hold a button to move. Keys: W A S D, Q and E to turn, Esc to stop.'); } else { $('enable').checked = true; stopMoving(); } };
+
+function press(el) { if (remoteOn()) { held.add(el); el.classList.add('down'); } }
+function release(el) { held.delete(el); el.classList.remove('down'); }
+for (const el of document.querySelectorAll('.hold:not(.toggle)')) {
+  el.onpointerdown = e => { if (e.button === 0) { press(el); el.setPointerCapture(e.pointerId); } };
+  el.onpointerup = el.onpointercancel = el.onlostpointercapture = () => release(el);
+  el.onkeydown = e => { if (e.key === 'Enter' && !e.repeat) press(el); };
+  el.onkeyup = e => { if (e.key === 'Enter') release(el); };
+  el.oncontextmenu = e => e.preventDefault();
+}
+$('launcher').onclick = () => { launcherOn = remoteOn() && !launcherOn; $('launcher').setAttribute('aria-pressed', launcherOn); };
+$('setHere').onclick = () => { position = [$('sx').value, $('sy').value, $('sh').value]; };
+$('power').oninput = () => { $('powerOut').textContent = $('power').value + '%'; };
+$('rpm').oninput = () => { $('rpmOut').textContent = $('rpm').value; };
+
+const typing = e => e.target.matches('input[type=number], select');
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' || (e.key === ' ' && remoteOn())) { e.preventDefault(); stopMoving(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || e.repeat) return;
+  const which = KEYS[e.key.toLowerCase()];
+  if (which) press(document.querySelector('.pad ' + which));
+});
+addEventListener('keyup', e => { const which = KEYS[e.key.toLowerCase()]; if (which) release(document.querySelector('.pad ' + which)); });
+addEventListener('blur', letGo);
+document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
+addEventListener('pagehide', letGo);
+
+poll(); control(); draw();
+</script>
+</body>
+</html>

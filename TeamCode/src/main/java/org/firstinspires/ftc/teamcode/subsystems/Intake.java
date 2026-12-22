@@ -16,6 +16,7 @@ public class Intake {
     private final DcMotor motor;
     private final CRServo leftServo, rightServo;
     private double lastPower = Double.NaN;
+    private double motorPower = 0;
 
     public Intake(HardwareMap map) {
         motor = Hw.tryGet(map, DcMotor.class, RobotConfig.INTAKE);
@@ -36,6 +37,9 @@ public class Intake {
 
     public boolean present() { return motor != null || leftServo != null || rightServo != null; }
 
+    /** The last power sent to the intake motor. */
+    public double power() { return motorPower; }
+
     public void in() { set(RobotConfig.INTAKE_POWER); }
     public void out() { set(RobotConfig.OUTTAKE_POWER); }
     public void transfer() { set(RobotConfig.TRANSFER_POWER); }
@@ -51,6 +55,7 @@ public class Intake {
     /** Separate powers, for testing one part at a time. */
     public void setEach(double motorPower, double leftPower, double rightPower) {
         lastPower = Double.NaN;
+        this.motorPower = motorPower;
         if (motor != null) motor.setPower(motorPower);
         if (leftServo != null) leftServo.setPower(leftPower);
         if (rightServo != null) rightServo.setPower(rightPower);

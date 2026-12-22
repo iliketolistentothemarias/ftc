@@ -42,3 +42,14 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20231013'
 }
+
+// Try the dashboard on a laptop with a pretend robot. See SimDashboard.java.
+afterEvaluate {
+    tasks.register('dashboardDemo', JavaExec) {
+        def simulator = tasks.named('testDebugUnitTest').get()
+        dependsOn 'compileDebugUnitTestJavaWithJavac'
+        classpath = simulator.classpath
+        workingDir = projectDir
+        mainClass = 'org.firstinspires.ftc.teamcode.sim.SimDashboard'
+    }
+}

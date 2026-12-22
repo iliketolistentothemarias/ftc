@@ -56,7 +56,7 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        robot = new Robot(hardwareMap);
+        robot = new Robot(this);
         driver = new Buttons(gamepad1);
         operator = new Buttons(gamepad2);
         setStartingPosition();
