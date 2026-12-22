@@ -57,6 +57,12 @@ section { background: var(--card); border: 1px solid var(--line); border-radius:
 #video { position: relative; background: #000; border-radius: 6px; aspect-ratio: 4 / 3; overflow: hidden; display: grid; place-items: center; }
 #video img { width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; }
 #video p { color: #bbb; margin: 0; padding: 20px; text-align: center; overflow-wrap: anywhere; }
+#spot { position: absolute; left: 50%; top: 50%; width: 10%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; }
+#colors { margin: 8px 0 0; display: grid; gap: 6px; }
+#colors p { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+#colors span { display: inline-flex; align-items: center; gap: 6px; }
+#colors i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line); }
+#spotColor { font-weight: 700; }
 #video.none { aspect-ratio: auto; background: var(--page); } #video.none p { color: var(--soft); }
 #sees { margin: 8px 0 0; }
 #parts { list-style: none; margin: 0; padding: 0; }
@@ -153,7 +159,8 @@ dt { color: var(--soft); } dd { margin: 0; text-align: right; }
   <div class="col">
     <section>
       <div class="bar"><h2>Camera</h2><button class="btn" id="cameraToggle" aria-pressed="true">Turn video off</button></div>
-      <div id="video"><p id="videoNote">Waiting for the camera…</p><img id="img" alt="Live video from the robot" hidden></div>
+      <div id="video"><p id="videoNote">Waiting for the camera…</p><img id="img" alt="Live video from the robot" hidden><div id="spot" hidden></div></div>
+      <div id="colors" hidden><p>In the circle: <span id="spotColor"></span></p><p class="soft">Whole picture: <span id="allColors" style="flex-wrap:wrap;gap:4px 12px"></span></p></div>
       <p id="sees" class="soft">–</p>
     </section>
     <section>
@@ -519,6 +526,56 @@ $('cameraToggle').onclick = () => {
   $('cameraToggle').setAttribute('aria-pressed', videoOn);
   if (videoOn) startVideo(); else { $('img').removeAttribute('src'); $('img').hidden = true; $('videoNote').textContent = 'Video is off'; }
 };
+
+// What color is the camera looking at? Worked out here from the video, so it needs no camera setup.
+function colorName(r, g, b) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), diff = max - min, strength = max ? diff / max : 0;
+  if (max < 45) return 'Black';
+  if (strength < .18) return max > 200 ? 'White' : 'Gray';
+  const hue = ((max === r ? (g - b) / diff : max === g ? 2 + (b - r) / diff : 4 + (r - g) / diff) * 60 + 360) % 360;
+  if (hue < 14 || hue >= 345) return 'Red';
+  if (hue < 38) return max < 150 ? 'Brown' : 'Orange';
+  if (hue < 68) return 'Yellow';
+  if (hue < 165) return 'Green';
+  if (hue < 195) return 'Light blue';
+  if (hue < 255) return 'Blue';
+  return hue < 290 ? 'Purple' : 'Pink';
+}
+
+const paper = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+/** The colors in a part of the picture, the most common first: [{name, share, css}] */
+function colorsIn(x, y, w, h, size) {
+  const found = {};
+  paper.canvas.width = paper.canvas.height = size;
+  paper.drawImage($('img'), x, y, w, h, 0, 0, size, size);
+  const px = paper.getImageData(0, 0, size, size).data;
+  for (let i = 0; i < px.length; i += 4) {
+    const name = colorName(px[i], px[i + 1], px[i + 2]), f = found[name] = found[name] || {name, n: 0, sum: [0, 0, 0]};
+    f.n++; for (let c = 0; c < 3; c++) f.sum[c] += px[i + c];
+  }
+  return Object.values(found).sort((a, b) => b.n - a.n)
+    .map(f => ({name: f.name, share: f.n / size / size, css: 'rgb(' + f.sum.map(v => Math.round(v / f.n)).join(',') + ')'}));
+}
+
+function colorLabel(c, text) {
+  const el = document.createElement('span'), box = document.createElement('i');
+  box.style.background = c.css; el.append(box, text);
+  return el;
+}
+
+function showColors() {
+  const img = $('img'), w = img.naturalWidth, h = img.naturalHeight, on = videoOn && !img.hidden && w > 0;
+  $('colors').hidden = $('spot').hidden = !on;
+  if (!on) return;
+  try {
+    const d = w * .07; // a square that fits inside the circle
+    const middle = colorsIn(w / 2 - d / 2, h / 2 - d / 2, d, d, 16)[0];
+    $('spotColor').replaceChildren(colorLabel(middle, middle.name));
+    $('allColors').replaceChildren(...colorsIn(0, 0, w, h, 96).filter(c => c.share >= .001).slice(0, 6) // even a far-away ball counts
+      .map(c => colorLabel(c, c.name + (c.share < .01 ? ' under 1%' : ' ' + Math.round(c.share * 100) + '%'))));
+  } catch (e) { $('colors').hidden = $('spot').hidden = true; } // between two pictures: try again next time
+}
+setInterval(showColors, 300);
 
 // ---------------------------------------------------------------- remote control
 const client = Math.random().toString(36).slice(2), KEYS = {w: '[data-forward="1"]', s: '[data-forward="-1"]', a: '[data-left="1"]', d: '[data-left="-1"]', q: '[data-turn="1"]', e: '[data-turn="-1"]'};

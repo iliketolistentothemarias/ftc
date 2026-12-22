@@ -304,6 +304,8 @@ You see the robot and its path on a field map, the camera, speed, heading, launc
 
 **Parts missing?** The **Parts** box says what to change in *Configure Robot* for each one (not added, wrong type, or wrong name). Skip parts that aren't built yet.
 
+**Colors:** under the video, the page names the color inside the circle and the main colors in the picture. This is to check the camera by eye. The robot itself finds POLLEN with the detector in pipeline 2. Dark picture? Colors read as black or brown, so raise the exposure for the test.
+
 **No video?** The black box says why. The Limelight needs about 20 seconds to start after it gets power. *Configure Robot* shows an address like `172.29.0.29`: that is the hub's end of the cable, and it's fine. The camera itself is at `172.29.0.1`, and the page asks it for video on port 5800 (`CAMERA_VIDEO_PORT`).
 
 **Try the page without a robot:**
