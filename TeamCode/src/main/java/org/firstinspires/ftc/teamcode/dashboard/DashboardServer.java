@@ -28,6 +28,7 @@ import fi.iki.elonen.NanoHTTPD.Response;
  *   /dashboard/data      live data            (from Dashboard)
  *   /dashboard/control   the page's buttons   (to RemoteControls)
  *   /dashboard/camera    the Limelight's live video, passed along
+ *   /dashboard/color     switches the Limelight to a color picture and back
  */
 public final class DashboardServer {
     private DashboardServer() {}
@@ -47,6 +48,7 @@ public final class DashboardServer {
         server.register("/dashboard/data", DashboardServer::data);
         server.register("/dashboard/control", DashboardServer::control);
         server.register("/dashboard/camera", session -> camera());
+        server.register("/dashboard/color", DashboardServer::color);
     }
 
     private static Response data(IHTTPSession session) {
@@ -67,10 +69,26 @@ public final class DashboardServer {
      * website send it. So nobody's random web page can move the robot.
      */
     private static Response control(IHTTPSession session) {
-        if (session.getMethod() != Method.POST || !"1".equals(session.getHeaders().get("x-dashboard"))) {
-            return text(Response.Status.FORBIDDEN, "Only the dashboard page can do this");
-        }
+        if (!fromOurPage(session)) return forbidden();
         return text(Response.Status.OK, RemoteControls.receive(session.getParms()));
+    }
+
+    private static boolean fromOurPage(IHTTPSession session) {
+        return session.getMethod() == Method.POST && "1".equals(session.getHeaders().get("x-dashboard"));
+    }
+
+    private static Response forbidden() {
+        return text(Response.Status.FORBIDDEN, "Only the dashboard page can do this");
+    }
+
+    /** Answers with nothing when it worked, or with the problem. */
+    private static Response color(IHTTPSession session) {
+        if (!fromOurPage(session)) return forbidden();
+        int exposureMs = 15;
+        try {
+            exposureMs = Math.max(1, Math.min(33, Integer.parseInt(String.valueOf(session.getParms().get("exposure")))));
+        } catch (NumberFormatException e) { /* use the usual one */ }
+        return text(Response.Status.OK, Dashboard.lookInColor("1".equals(session.getParms().get("on")), exposureMs));
     }
 
     /** Passes the camera's video along. Tries each place a Limelight may offer it. */

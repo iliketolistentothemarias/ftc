@@ -25,7 +25,8 @@ public class Vision {
     public enum Mode { POLLEN, APRILTAG }
 
     private final Limelight3A limelight;
-    private Mode mode = null;
+    private volatile Mode mode = null;
+    private volatile boolean color = false;
     private String sees = "";
     public final PollenTracker pollen = new PollenTracker();
 
@@ -70,13 +71,37 @@ public class Vision {
     public void setMode(Mode m) {
         if (limelight == null || m == mode) return;
         mode = m;
-        limelight.pipelineSwitch(m == Mode.POLLEN ? RobotConfig.PIPELINE_POLLEN : RobotConfig.PIPELINE_APRILTAG);
+        if (!color) limelight.pipelineSwitch(slot(m));
         pollen.reset();
+    }
+
+    private static int slot(Mode m) {
+        return m == Mode.POLLEN ? RobotConfig.PIPELINE_POLLEN : RobotConfig.PIPELINE_APRILTAG;
+    }
+
+    /** True while the camera sends a color picture. It finds no HIVE tags and no POLLEN then. */
+    public boolean inColor() { return color; }
+
+    /**
+     * Color picture on or off, for the dashboard's ball test. Returns "" or what went wrong.
+     * Slow: never call this from the robot's loop.
+     */
+    public synchronized String lookInColor(boolean on, int exposureMs) {
+        if (limelight == null) return "No Limelight in the robot configuration.";
+        String problem = "";
+        if (on) {
+            color = true;
+            problem = new ColorPicture(address()).turnOn(exposureMs);
+            if (problem.isEmpty()) return "";
+        }
+        color = false;
+        limelight.pipelineSwitch(slot(mode)); // back to work
+        return problem;
     }
 
     /** Latest fresh result from the pipeline we asked for, or null. */
     private LLResult fresh() {
-        if (limelight == null || mode == null) return null;
+        if (limelight == null || mode == null || color) return null;
         LLResult r = limelight.getLatestResult();
         if (r == null || !r.isValid() || r.getStaleness() > 200) return null;
         int wanted = mode == Mode.POLLEN ? RobotConfig.PIPELINE_POLLEN : RobotConfig.PIPELINE_APRILTAG;

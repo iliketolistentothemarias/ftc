@@ -203,7 +203,8 @@ public final class Dashboard {
                 .put("ready", robot.launcher.atSpeed()).put("feeding", robot.launcher.feeding()));
         d.put("camera", new JSONObject().put("present", robot.vision.present())
                 .put("mode", String.valueOf(robot.vision.getMode())).put("sees", robot.vision.sees())
-                .put("answering", robot.vision.answering()));
+                .put("answering", robot.vision.answering())
+                .put("color", robot.vision.inColor()));
 
         details = d;
     }
@@ -267,6 +268,20 @@ public final class Dashboard {
 
     /** The camera's network address, or null before a program has found one. */
     static String cameraHost() { return cameraHost; }
+
+    /** Switches the camera to a color picture and back. Only in Test 11, so it can't disturb a match program. */
+    static String lookInColor(boolean on, int exposureMs) {
+        Robot r;
+        synchronized (Dashboard.class) {
+            if (!(opMode instanceof RemoteControls.Program) || robot == null || now() - lastUpdate > RUNNING_FOR_MS) {
+                return "The camera's color picture only works in Test 11. Start it on the Driver Hub (INIT is enough).";
+            }
+            r = robot;
+        }
+        String problem = r.vision.lookInColor(on, exposureMs); // slow, so without holding up the robot's loop
+        event(!problem.isEmpty() ? problem : on ? "Camera: color picture" : "Camera: back to normal");
+        return problem;
+    }
 
     /** Why there is no video ("" when it works), so the page can show it. */
     static void videoProblem(String problem) { videoProblem = problem; }

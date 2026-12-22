@@ -306,7 +306,7 @@ You see the robot and its path on a field map, the camera, speed, heading, launc
 
 **Colors:** under the video, the page names the color inside the circle and the main colors in the picture. This is to check the camera by eye. The robot itself finds POLLEN with the detector in pipeline 2. Dark picture? Colors read as black or brown, so raise the exposure for the test.
 
-**Ball test:** turn on the switch under the video and hold up a ball. Pick its color, or **Any bright color**. The page draws a green circle around it and says what color it is and where. Not found? Put the ball in the white circle and press **Learn color in circle**. It only looks and never moves the robot, and it works in INIT too. It doesn't test the pollen detector in the Limelight (use Test 07 for that).
+**Ball test:** in Test 11 (INIT is enough), turn on the switch under the video and hold up a ball. The Limelight's AprilTag picture is black and white, so the switch puts the camera in color, using spare pipeline 9. *Aim at HIVE* and *Chase POLLEN* are paused until you turn it off. Too dark? Use **Brightness**. Pick its color, or **Any bright color**. The page draws a green circle around it and says what color it is and where. Not found? Put the ball in the white circle and press **Learn color in circle**. It only looks and never moves the robot, and it works in INIT too. It doesn't test the pollen detector in the Limelight (use Test 07 for that).
 
 **No video?** The black box says why. The Limelight needs about 20 seconds to start after it gets power. *Configure Robot* shows an address like `172.29.0.29`: that is the hub's end of the cable, and it's fine. The camera itself is at `172.29.0.1`, and the page asks it for video on port 5800 (`CAMERA_VIDEO_PORT`).
 

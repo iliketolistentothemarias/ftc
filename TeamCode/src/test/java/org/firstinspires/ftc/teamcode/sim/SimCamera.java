@@ -2,6 +2,8 @@ package org.firstinspires.ftc.teamcode.sim;
 
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.util.Pose2d;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -13,19 +15,45 @@ import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
-/** Sends live video like the Limelight does: a simple drawing of what the pretend robot sees. */
+import fi.iki.elonen.NanoHTTPD;
+
+/**
+ * Sends live video like the Limelight does: a simple drawing of what the pretend robot sees. In black
+ * and white, except in a color pipeline. Also takes settings, like the Limelight's REST API.
+ */
 class SimCamera {
     private static final int W = 320, H = 240, FLOOR = 0x55585c, WALL = 0x8c9299, POLLEN = 0xf2c400, HIVE = 0xd9534f;
     volatile SimRobot robot;
     /** Some cameras send a web page at "/" and the video at "/stream.mjpg". */
     volatile boolean pageFirst;
+    /** False: ignores settings that are not saved (we don't know if the real one minds). */
+    volatile boolean takesTemporarySettings = true;
+    private static final String BLANK = "{\"desc\":\"new\",\"kind\":\"pipe_fiducial\",\"exposure\":1000}";
+    final Map<Integer, String> saved = new ConcurrentHashMap<>();
+    private volatile JSONObject inUse;
+    private volatile int inUseSlot = -1;
 
     /** Uses any free port and tells the robot code which one. */
     SimCamera() throws IOException {
         ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
         RobotConfig.CAMERA_VIDEO_PORT = server.getLocalPort();
+        NanoHTTPD settings = new NanoHTTPD("127.0.0.1", 0) {
+            @Override public Response serve(IHTTPSession session) {
+                try {
+                    return settings(session);
+                } catch (JSONException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+        settings.start(5000, true);
+        RobotConfig.CAMERA_SETTINGS_PORT = settings.getListeningPort();
         daemon(() -> {
             while (true) {
                 Socket viewer = server.accept();
@@ -34,15 +62,57 @@ class SimCamera {
         });
     }
 
-    private interface Job { void run() throws IOException; }
+    private String saved(int slot) { return saved.getOrDefault(slot, BLANK); }
+
+    /** The settings in use. A switch loads the saved ones, so temporary changes are gone. */
+    private synchronized JSONObject inUse() throws JSONException {
+        SimRobot r = robot;
+        int slot = r == null ? 0 : r.cameraSlot;
+        if (slot != inUseSlot) load(slot);
+        return inUse;
+    }
+
+    private void load(int slot) throws JSONException { inUseSlot = slot; inUse = new JSONObject(saved(slot)); }
+
+    boolean inColor() throws JSONException { return inUse().getString("kind").equals("pipe_color"); }
+
+    private synchronized NanoHTTPD.Response settings(NanoHTTPD.IHTTPSession session) throws JSONException {
+        Map<String, String> body = new HashMap<>();
+        try {
+            if (session.getMethod() == NanoHTTPD.Method.POST) session.parseBody(body);
+        } catch (IOException | NanoHTTPD.ResponseException e) {
+            throw new IllegalStateException(e);
+        }
+        String index = session.getParms().get("index"), sent = body.get("postData"), answer = "{}";
+        int slot = index == null ? 0 : Integer.parseInt(index);
+        switch (session.getMethod() + " " + session.getUri()) {
+            case "GET /status": answer = new JSONObject().put("pipelineType", inUse().getString("kind")).toString(); break;
+            case "GET /pipeline-default": answer = BLANK; break;
+            case "GET /pipeline-atindex": answer = saved(slot); break;
+            case "POST /pipeline-switch": robot.cameraSlot = slot; load(slot); break;
+            case "POST /upload-pipeline": saved.put(slot, sent); break;
+            case "POST /update-pipeline":
+                JSONObject change = new JSONObject(sent);
+                if (!takesTemporarySettings) break;
+                for (Iterator<String> names = change.keys(); names.hasNext(); ) {
+                    String name = names.next();
+                    inUse().put(name, change.get(name));
+                }
+                break;
+            default: return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "");
+        }
+        return NanoHTTPD.newFixedLengthResponse(answer);
+    }
+
+    private interface Job { void run() throws IOException, JSONException; }
 
     private static void daemon(Job job) {
-        Thread t = new Thread(() -> { try { job.run(); } catch (IOException e) { /* the viewer left */ } });
+        Thread t = new Thread(() -> { try { job.run(); } catch (IOException | JSONException e) { /* the viewer left */ } });
         t.setDaemon(true);
         t.start();
     }
 
-    private void send(Socket viewer) throws IOException {
+    private void send(Socket viewer) throws IOException, JSONException {
         try (Socket s = viewer) {
             OutputStream out = s.getOutputStream();
             String request = new BufferedReader(new InputStreamReader(s.getInputStream())).readLine();
@@ -53,12 +123,20 @@ class SimCamera {
             out.write("HTTP/1.0 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=frame\r\n\r\n".getBytes());
             while (true) {
                 byte[] picture = picture();
+                if (!inColor()) blackAndWhite(picture);
                 out.write(("--frame\r\nContent-Type: image/bmp\r\nContent-Length: " + picture.length + "\r\n\r\n").getBytes());
                 out.write(picture);
                 out.write("\r\n".getBytes());
                 out.flush();
                 SimDriverStation.sleep(80);
             }
+        }
+    }
+
+    private static void blackAndWhite(byte[] picture) {
+        for (int i = 54; i < picture.length; i += 3) {
+            int gray = ((picture[i] & 255) + (picture[i + 1] & 255) + (picture[i + 2] & 255)) / 3;
+            picture[i] = picture[i + 1] = picture[i + 2] = (byte) gray;
         }
     }
 

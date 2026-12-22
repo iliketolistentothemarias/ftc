@@ -45,6 +45,8 @@ public class SimRobot {
     static final double TURN_RADIUS = 13.0;       // in
     static final double MOTOR_LAG_S = 0.12, LAUNCHER_LAG_S = 0.4;
     static final double TICKS_PER_IN = RobotConfig.DRIVE_TICKS_PER_REV / (Math.PI * RobotConfig.DRIVE_WHEEL_DIAMETER_IN);
+    /** The Limelight pipeline slot in use. */
+    volatile int cameraSlot = 0;
     static final double CAMERA_FORWARD = 6, INTAKE_REACH = 14, BALL_SIZE = 4;
 
     /** Where the pods are really mounted. The code uses the numbers in RobotConfig. */
@@ -331,7 +333,6 @@ public class SimRobot {
     }
 
     private class SimLimelight extends Limelight3A {
-        private int pipeline = 0;
 
         SimLimelight() { super(null, "limelight", InetAddress.getLoopbackAddress()); }
 
@@ -341,12 +342,13 @@ public class SimRobot {
         /** Like the real one ("...eth0:172.29.0.29"): the HUB's end of the cable. The camera itself ends in .1 */
         @Override public String getConnectionInfo() { return "EthernetOverUsb:eth0:127.0.0.29"; }
         @Override public synchronized void setPollRateHz(int hz) {}
-        @Override public boolean pipelineSwitch(int index) { pipeline = index; return true; }
+        @Override public boolean pipelineSwitch(int index) { cameraSlot = index; return true; }
 
         @Override public LLResult getLatestResult() {
             step();
             JSONObject json;
             synchronized (SimRobot.this) {
+                int pipeline = cameraSlot;
                 boolean aprilTags = pipeline == RobotConfig.PIPELINE_APRILTAG;
                 json = json("pID", pipeline, "v", 1, aprilTags ? "Fiducial" : "Detector", aprilTags ? tags() : pollen());
             }

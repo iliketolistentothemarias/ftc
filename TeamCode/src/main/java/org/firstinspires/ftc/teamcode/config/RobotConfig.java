@@ -111,10 +111,14 @@ public final class RobotConfig {
     public static String LIMELIGHT = "limelight";
     /** Where the Limelight sends its live video (its usual port; the dashboard also tries this + 2). */
     public static int CAMERA_VIDEO_PORT = 5800;
+    /** Where the Limelight takes settings (its REST API). */
+    public static int CAMERA_SETTINGS_PORT = 5807;
     /** Pipeline slot with the AprilTag (fiducial, 36h11) pipeline. Used to aim at the HIVE. */
     public static int PIPELINE_APRILTAG = 0;
     /** Pipeline slot with the pollen neural detector from limelight/model. */
     public static int PIPELINE_POLLEN = 2;
+    /** Spare pipeline slot for the color picture in the dashboard's ball test. */
+    public static int PIPELINE_COLOR = 9;
     public static double POLLEN_MIN_CONFIDENCE = 0.5;
     /** If the camera is mounted upside down, set true (flips tx). */
     public static boolean CAMERA_UPSIDE_DOWN = false;
