@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.tuning;
+package org.firstinspires.ftc.teamcode.tests;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -6,13 +6,13 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
 
 /**
- * STEP 1 of setup. Put the robot on a box so the wheels are off the ground.
+ * Put the robot on a box so the wheels are off the ground.
  * Hold X / Y / A / B: front-left / front-right / back-left / back-right spins at 30%.
  * Every wheel must roll FORWARD. If one rolls backward, flip its REVERSE_* flag in RobotConfig.
  * Then left stick up should drive forward, left stick left strafe left, right stick right turn clockwise.
  */
-@TeleOp(name = "Test: Drive Motors", group = "Setup")
-public class DriveMotorTest extends LinearOpMode {
+@TeleOp(name = "Test 02: Drive Motors", group = "Tests")
+public class Test02DriveMotors extends LinearOpMode {
     @Override
     public void runOpMode() {
         MecanumDrive drive = new MecanumDrive(hardwareMap);

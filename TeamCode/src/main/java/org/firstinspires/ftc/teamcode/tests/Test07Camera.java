@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.tuning;
+package org.firstinspires.ftc.teamcode.tests;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -9,14 +9,14 @@ import org.firstinspires.ftc.teamcode.vision.PollenTracker;
 import org.firstinspires.ftc.teamcode.vision.Vision;
 
 /**
- * STEP 3 of setup. Motors never move.
+ * Checks what the Limelight sees. Motors never move.
  *   A = POLLEN detector (put balls in front: a clear ball should score above 0.5)
  *   B = HIVE AprilTags for RED,  X = HIVE AprilTags for BLUE
  * Note the tx shown when the launcher is lined up with the CELL and put it in AIM_TX_OFFSET_DEG.
  * Note the pollen "area" when a ball is right at the intake and put it in CHASE_STOP_AREA.
  */
-@TeleOp(name = "Test: Vision", group = "Setup")
-public class VisionTest extends LinearOpMode {
+@TeleOp(name = "Test 07: Camera", group = "Tests")
+public class Test07Camera extends LinearOpMode {
     @Override
     public void runOpMode() {
         Vision vision = new Vision(hardwareMap);

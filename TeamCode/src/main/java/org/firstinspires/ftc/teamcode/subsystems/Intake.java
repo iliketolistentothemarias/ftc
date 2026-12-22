@@ -41,11 +41,18 @@ public class Intake {
     public void transfer() { set(RobotConfig.TRANSFER_POWER); }
     public void stop() { set(0); }
 
+    /** Same power for the motor and both servos. */
     public void set(double power) {
         if (power == lastPower) return; // skip repeat commands: faster loops
+        setEach(power, power, power);
         lastPower = power;
-        if (motor != null) motor.setPower(power);
-        if (leftServo != null) leftServo.setPower(power);
-        if (rightServo != null) rightServo.setPower(power);
+    }
+
+    /** Separate powers, for testing one part at a time. */
+    public void setEach(double motorPower, double leftPower, double rightPower) {
+        lastPower = Double.NaN;
+        if (motor != null) motor.setPower(motorPower);
+        if (leftServo != null) leftServo.setPower(leftPower);
+        if (rightServo != null) rightServo.setPower(rightPower);
     }
 }

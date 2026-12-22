@@ -18,16 +18,20 @@ public final class Assist {
     }
 
     /**
-     * Drive toward a POLLEN group: turn to center it, drive forward, slow down as it gets close,
-     * and report `arrived` when the nearest ball is at the intake. Returns null with no target.
+     * Drive toward a POLLEN: turn to center it, drive forward, slow down as it gets close, and report
+     * `arrived` when it is lined up right in front of the intake. Returns null with no target.
      */
     public static Command chasePollen(PollenTracker.Target t) {
         if (t == null) return null;
-        if (t.area >= RobotConfig.CHASE_STOP_AREA) return new Command(0, 0, true);
+        boolean close = t.area >= RobotConfig.CHASE_STOP_AREA;
+        if (close && Math.abs(t.tx) <= RobotConfig.CHASE_LINED_UP_DEG) return new Command(0, 0, true);
 
         // Limelight tx > 0 means the target is to the RIGHT, which needs a clockwise (negative) turn.
         double turn = Math.abs(t.tx) < RobotConfig.CHASE_TX_DEADBAND_DEG ? 0 : -RobotConfig.CHASE_TURN_KP * t.tx;
         turn = PoseController.clamp(turn, RobotConfig.CHASE_MAX_TURN);
+        if (close) { // right there, but off to one side: turn on the spot
+            return new Command(0, Math.copySign(Math.max(Math.abs(turn), 0.1), turn), false);
+        }
 
         double k = (t.area - RobotConfig.CHASE_FAR_AREA) / (RobotConfig.CHASE_STOP_AREA - RobotConfig.CHASE_FAR_AREA);
         k = Math.max(0, Math.min(1, k));

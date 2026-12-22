@@ -2,9 +2,9 @@
 
 This is the code for our BIOBUZZ robot. It is built for the robot the building team chose: the **goBILDA FTC StarterBot with Mecanum Wheels** on the **Strafer chassis**.
 
-The repo is a complete Android Studio project on **FTC SDK 12.0**. To use it, clone the repo, open the folder in Android Studio, plug in the Control Hub and press **Run**.
+The repo is a complete Android Studio project on **FTC SDK 12.0**. To put it on the robot, see [Upload the code](#upload-the-code).
 
-> **Status:** the code is written and it compiles. It has **not run on a real robot yet** because we don't have the robot. The day the robot is built, follow [First robot day](#7-first-robot-day-checklist).
+> **Status:** everything is written, it builds, and every program passes in a **simulator** on a laptop (full RED and BLUE autonomous included). It has **not run on the real robot yet**. The simulator proves the logic, not the tuning, so follow [First robot day](#7-first-robot-day-checklist) before trusting it.
 
 ---
 
@@ -27,8 +27,8 @@ The repo is a complete Android Studio project on **FTC SDK 12.0**. To use it, cl
 
 | Deadline | Team | What | Status |
 |---|---|---|---|
-| Dec 1 | Programming | Odometry tick system | ✅ Written. Needs tuning on the robot (step 5 of the checklist) |
-| Dec 8 | Programming | Autonomous prototype | ✅ Written. Needs real field positions and launcher speed |
+| Dec 1 | Programming | Odometry tick system | ✅ Written and simulated: Pinpoint + 2 pods, with the wheel encoders as backup. Needs measuring on the robot (Test 03) |
+| Dec 8 | Programming | Autonomous prototype | ✅ Written and simulated. Needs real field positions and launcher speed |
 | Dec 15 | Building | Full CAD model in Onshape | In progress (Building). **If the design moves away from the StarterBot, tell Programming** (see section 2) |
 | — | Both | Review the vision code from GitHub | ✅ Done. The pollen camera code is built in (section 11) |
 
@@ -36,21 +36,22 @@ The repo is a complete Android Studio project on **FTC SDK 12.0**. To use it, cl
 
 ## 2. The robot this code expects
 
-The code matches goBILDA's own StarterBot example code: the same device names, motor directions and launcher speed. If you build the StarterBot as designed, **you don't need to change any code to get it moving.**
+The drive and intake names and directions are the ones from our first test program ("Mecanum Drive"), so **the robot configuration that already works needs no changes.** The launcher names and speed come from goBILDA's StarterBot example code.
 
 | Part | How many | What it does | Config name | Needed? |
 |---|---|---|---|---|
-| 5203 312 rpm motor + 104 mm mecanum wheel | 4 | Drives and strafes. The motor encoders also run the **odometry** | `left_front_drive`, `right_front_drive`, `left_back_drive`, `right_back_drive` | **Required** |
+| 5203 312 rpm motor + 104 mm mecanum wheel | 4 | Drives and strafes. The motor encoders are the **backup odometry** | `frontLeft`, `frontRight`, `backLeft`, `backRight` | **Required** |
 | Control Hub built-in IMU (gyro) | 1 | Tells the robot which way it's facing | `imu` | **Required** |
+| goBILDA Pinpoint computer + 2 odometry pods | 1 | The **main odometry**: tracks the position on the field | `pinpoint` | Optional* |
 | Intake motor | 1 | Spins the Gecko-wheel intake | `intake` | Optional* |
-| Continuous-rotation servos on the intake | 2 | Spin with the intake motor | `left_intake_servo`, `right_intake_servo` | Optional* |
+| Continuous-rotation servos on the intake | 2 | Spin with the intake motor | `leftIntake`, `rightIntake` | Optional* |
 | Launcher motor (5203 with the 1:1 conversion kit) | 1 | Flywheel that launches POLLEN into the HIVE | `launcher` | Optional* |
 | "Windmill" continuous-rotation servo | 1 | Feeds balls into the launcher, but only while it's up to speed | `windmillServo` | Optional* |
 | Limelight 3A camera | 1 | Finds POLLEN on the floor and aims at the HIVE | `limelight` | Optional* |
 
 \*If an optional part is missing, the code still runs. The Driver Station shows **"NOT FOUND in config: ..."** so you know what's missing. For example, you can test driving before the launcher is built.
 
-**If the CAD design changes** (for example a second launcher motor, a different feeder, or odometry pods), the code may need to change too:
+**If the CAD design changes** (for example a second launcher motor or a different feeder), the code may need to change too:
 - A second launcher motor is already supported. Name it `launcher2`.
 - Anything else: tell Programming, and they'll update `RobotConfig.java` and the matching file in `subsystems/`.
 
@@ -67,8 +68,9 @@ These are the items that matter for the code, checked against our parts list and
 | FTC Starter Kit 2026-27 + Strafer chassis | The robot itself. We get the $674.99 team price on the starter kit | **Must buy.** Already on the list |
 | Spare 12 V battery | A battery runs down over a few matches, and a weak battery makes the launcher shoot short | Strongly recommended |
 | Grounding strap | Static shocks (ESD) can turn the robot off in the middle of a match | Recommended, cheap |
-| **Limelight 3A** | Pollen hunting in Auto, pollen assist and HIVE aim in TeleOp | Optional. It's the only camera the rules allow (R702), but goBILDA listed it as **out of stock**. **Without it**, Auto still scores by aiming with odometry and skips the pollen hunt |
-| Odometry pods (2) | More accurate odometry than the wheel encoders | Optional upgrade. Plug them into the 2 free motor-encoder ports on the Expansion Hub and change one setting. *The code doesn't support goBILDA's Pinpoint computer yet, so plug the pods straight into the hub* |
+| **Limelight 3A** | Pollen hunting in Auto, pollen assist and HIVE aim in TeleOp | On our list. It's the only camera the rules allow (R702). **Without it**, Auto still scores by aiming with odometry and skips the pollen hunt |
+| Odometry pack (2 pods + Pinpoint computer, 3203-3110-0002) | Knows where the robot is much better than the wheel encoders | On our list. Plug **both pods into the Pinpoint**, and the Pinpoint into an **I2C port** on the Control Hub (not I2C 0) |
+| **Ball sensor** (color or distance) | The robot can't count balls, so it guesses on the safe side and picks up fewer than it could | Idea for later. Not on our list |
 | Black Friday timing | — | Doesn't affect the code. Buy the hubs whenever the budget says |
 
 ---
@@ -80,17 +82,18 @@ You can use any ports, as long as the **names** in the configuration match.
 
 | Hub | Port | Device | Config name |
 |---|---|---|---|
-| Control Hub | Motor 0 | Front left drive | `left_front_drive` |
-| Control Hub | Motor 1 | Back left drive | `left_back_drive` |
-| Control Hub | Motor 2 | Front right drive | `right_front_drive` |
-| Control Hub | Motor 3 | Back right drive | `right_back_drive` |
+| Control Hub | Motor 0 | Front left drive | `frontLeft` |
+| Control Hub | Motor 1 | Back left drive | `backLeft` |
+| Control Hub | Motor 2 | Front right drive | `frontRight` |
+| Control Hub | Motor 3 | Back right drive | `backRight` |
 | Expansion Hub | Motor 0 | Launcher | `launcher` |
 | Expansion Hub | Motor 1 | Intake | `intake` |
 | Control Hub | Servo 0 | Windmill feeder | `windmillServo` (Continuous Rotation Servo) |
-| Control Hub | Servo 1 | Left intake servo | `left_intake_servo` (Continuous Rotation Servo) |
-| Control Hub | Servo 2 | Right intake servo | `right_intake_servo` (Continuous Rotation Servo) |
+| Control Hub | Servo 1 | Left intake servo | `leftIntake` (Continuous Rotation Servo) |
+| Control Hub | Servo 2 | Right intake servo | `rightIntake` (Continuous Rotation Servo) |
 | Control Hub | USB 3.0 (blue) | Limelight 3A | `limelight` |
 | Control Hub | I2C 0 (built in) | IMU | `imu` |
+| Control Hub | I2C 1 | Pinpoint. Forward pod in its **X** port, sideways pod in its **Y** port | `pinpoint` (goBILDA Pinpoint Odometry Computer) |
 
 **Wiring tips:**
 - **Encoder cables:** each motor's encoder cable goes into the encoder port **right next to that motor's power port**. If they're swapped, the launcher speed and the odometry will be wrong.
@@ -99,7 +102,7 @@ You can use any ports, as long as the **names** in the configuration match.
 
 ### Making the configuration (Driver Station)
 1. On the Driver Station, open the menu (⋮), choose **Configure Robot**, then **New**.
-2. Add every device in the table above, using the **exact** names. Pick "Continuous Rotation Servo" for the 3 servos and "Limelight3A" for the camera.
+2. Add every device in the table above, using the **exact** names. Pick "Continuous Rotation Servo" for the 3 servos and "Limelight3A" for the camera. If your configuration already drives the robot, just add what's missing.
 3. Save the configuration and activate it.
 4. Rule R705: the Control Hub must be named `<team number>-RC` and the Driver Station `<team number>-DS`.
 
@@ -116,7 +119,7 @@ No drivers touch anything. The robot does this by itself:
 | 2 | Turns to face our HIVE's **upward CELL**. The camera reads the AprilTags under it (red 30-37, blue 38-45). Without the camera, it uses odometry | |
 | 3 | Launches the **4 pre-loaded POLLEN** | **2 each** in the CELL, **20 per HIVE TIP** |
 | 4 | *(only with the camera)* Drives to the search spot, finds POLLEN, and picks up to 4 | |
-| 5 | Comes back, aims, and launches again | 2 each / 20 per TIP |
+| 5 | Comes back, aims, and launches again. Repeats 4-5 while there is time | 2 each / 20 per TIP |
 | 6 | At **25 s**, it always stops and drives into our LOADING ZONE | **PARK: 5**, which helps earn the SWARM ranking point |
 
 **Before the match (during INIT)**, the drive coach sets these on gamepad 1. The screen shows what's selected:
@@ -125,15 +128,17 @@ No drivers touch anything. The robot does this by itself:
 |---|---|
 | Dpad up / down | Start position (1 = near our HIVE, 2 = audience side) |
 | Dpad left / right | Wait 0-15 s before moving, so we don't crash into our partner |
-| X | Pollen hunt on / off |
+| X | Collect more POLLEN on / off |
 | Y | Park on / off |
+
+There is also a backup, **`Simple Auto - LEAVE only`**: it drives 24 in straight forward and stops. It works for both alliances with no camera, launcher or measured field positions.
 
 INIT also shows **"Hive tags seen"**, which is a quick check that the camera works before the match starts.
 
 ### TeleOp (2:00): `RED TeleOp - BIOBUZZ` or `BLUE TeleOp - BIOBUZZ`
 - The Auto automatically picks the matching TeleOp.
 - The robot remembers its position from Auto.
-- Driving is **field-centric**: pushing the stick away from you always moves the robot away from you, whichever way the robot is facing.
+- Driving, slow mode and the intake work **exactly like our first test program**. Press **Y** for field-centric driving: pushing the stick away from you then always moves the robot away from you, whichever way it faces.
 
 **Driver (gamepad 1)**
 
@@ -141,11 +146,12 @@ INIT also shows **"Hive tags seen"**, which is a quick check that the camera wor
 |---|---|
 | Left stick | Drive / strafe |
 | Right stick (left/right) | Turn |
-| Left trigger (hold) | Slow mode, for lining up |
-| **Right bumper (hold)** | **Pollen assist:** the camera drives to the best pile of POLLEN and runs the intake. Touch a stick to take control back |
+| Right trigger / left trigger | Intake in / out |
+| Right bumper (hold) | Slow mode, for lining up |
+| **A (hold)** | **Pollen assist:** the camera drives to the best pile of POLLEN and runs the intake. Touch a stick to take control back |
 | **Left bumper (hold)** | **HIVE aim:** the camera turns the robot toward the upward CELL while you strafe. A short buzz means it's lined up |
 | Back / Share | Reset "forward". Point the robot straight away from you first |
-| Y | Switch between field-centric and robot-centric driving |
+| Y | Switch between robot-centric (the default) and field-centric driving |
 
 **Operator (gamepad 2)**
 
@@ -172,43 +178,65 @@ Every OpMode does the same thing about 50+ times a second:
 ```
 TeamCode/src/main/java/org/firstinspires/ftc/teamcode/
 │
-├── config/
-│   ├── RobotConfig.java     ← THE settings file: names, directions, speeds, wheel sizes
+├── config/                  ← CHANGE NUMBERS HERE, not in the other files
+│   ├── RobotConfig.java     ← THE settings file: names, directions, speeds, sizes
 │   └── FieldPoses.java      ← where Auto drives (start, launch, search, park)
 │
 ├── subsystems/              ← one file per part of the robot
 │   ├── MecanumDrive.java    ← the 4 wheels
-│   ├── Odometry.java        ← turns encoder ticks into position on the field
 │   ├── Intake.java          ← intake motor + 2 intake servos
 │   └── Launcher.java        ← launcher motor + windmill feeder
 │
+├── odometry/                ← where is the robot on the field?
+│   ├── Odometry.java        ← picks the best source, switches to the backup if it fails
+│   ├── PinpointOdometry.java ← goBILDA Pinpoint + 2 pods (main)
+│   └── WheelOdometry.java   ← drive motor ticks + gyro (backup)
+│
 ├── vision/
 │   ├── Vision.java          ← the Limelight: pollen finder + HIVE AprilTags
-│   └── PollenTracker.java   ← picks the best pile of POLLEN to drive to
+│   └── PollenTracker.java   ← picks which POLLEN to drive to
 │
-├── control/
+├── control/                 ← the math that decides motor power
 │   ├── PoseController.java  ← "drive to this spot on the field"
-│   └── Assist.java          ← camera steering (chase pollen, aim at HIVE)
+│   ├── Assist.java          ← camera steering (chase pollen, aim at HIVE)
+│   └── PodCalibrator.java   ← works out where the odometry pods are mounted
 │
-├── opmodes/                 ← what shows up on the Driver Station
-│   ├── AutoRed / AutoBlue       (both run BioBuzzAuto.java)
+├── auto/
+│   ├── AutoActions.java     ← the building blocks: driveTo, aimAtHive, launch, collectPollen
+│   └── AutoMenu.java        ← the choices during INIT
+│
+├── opmodes/                 ← the match programs
+│   ├── AutoRed / AutoBlue       (both run BioBuzzAuto.java: start reading at runAuto())
+│   ├── AutoSimpleLeave          (the backup Auto)
 │   └── TeleOpRed / TeleOpBlue   (both run BioBuzzTeleOp.java)
 │
-└── tuning/                  ← setup tests (group "Setup" on the Driver Station)
-    ├── WhatsConnected.java  ← "Test: What's Connected" (works with any configuration)
-    ├── DriveMotorTest.java  ← "Test: Drive Motors"
-    ├── OdometryTest.java    ← "Test: Odometry + Waypoints"
-    └── VisionTest.java      ← "Test: Vision"
+├── tests/                   ← one test program per robot part (see section 7)
+└── util/                    ← small helpers
 
+TeamCode/src/test/           ← the robot simulator (runs on a laptop)
 limelight/model/             ← the pollen-detecting neural network to upload to the Limelight
 ```
 
 ### Odometry, in plain words
-- Every motor has an encoder that counts **ticks** as the wheel turns. On the 312 rpm motor, 537.7 ticks is one full wheel turn, which is 13 inches of travel on a 104 mm wheel.
-- Each loop, the code checks how many ticks each wheel moved, converts that to inches, and works out how far the robot moved forward, sideways and how much it turned.
-- The gyro gives the turning, which is more reliable than wheel ticks.
-- Adding up all those small moves gives the robot's position (x, y, heading) on the field.
-- If we add odometry pods later, the same file uses them instead. That's one setting in `RobotConfig.java`.
+- Two small free-spinning wheels (**pods**) touch the floor. One measures forward, one measures sideways. Each counts **ticks** as it turns.
+- The **Pinpoint** computer adds up the ticks together with its gyro, and tells the code the robot's position: x, y and heading.
+- **Backup:** if the Pinpoint is missing or its cable falls out, the code switches to the drive motors' ticks in the same loop. On the 312 rpm motor, 537.7 ticks is one full wheel turn, which is 13 inches of travel.
+
+### Writing your own Auto
+An Auto is a list of steps, and each step waits until it is finished:
+```java
+auto.driveTo("launch spot", launchSpot, 0.75, 4.0);   // where, max power, time limit (s)
+auto.aimAtHive(launchSpot);
+auto.launch(4);
+auto.driveTo("PARK", parkSpot, 0.75, 5.0);
+```
+
+### Run the simulator (no robot needed)
+It runs the real code against a pretend robot, in about 30 seconds. Do this after every code change:
+```bash
+./gradlew :TeamCode:testDebugUnitTest
+```
+It checks that every program starts and stops cleanly, RED and BLUE Auto launch and park correctly, the robot never holds more than 4 balls or goes near the center line, and Auto survives a missing camera or a Pinpoint cable falling out.
 
 ### Field coordinates (used in `FieldPoses.java`)
 - Measured in inches from the **center of the field**.
@@ -221,39 +249,48 @@ limelight/model/             ← the pollen-detecting neural network to upload t
 
 ## 7. First robot day checklist
 
-Do these in order, and check each one off.
+### Upload the code
+**With a cable (best):**
+1. Turn the robot on. Plug a USB-C **data** cable from the laptop into the Control Hub's **USB-C** port. The USB-A ports don't work for this.
+2. Open the project in Android Studio. Next to the green ▶ at the top, pick **TeamCode** and the **REV Control Hub**.
+3. Press ▶ and wait for "Launch succeeded".
 
-**Building + Programming together**
-- [ ] 1. Wire the robot as in [section 4](#4-wiring-and-robot-configuration). Set the 3 servos to continuous mode.
-- [ ] 2. Make the robot configuration on the Driver Station with the exact names.
-- [ ] 3. Install the code: open this project in Android Studio, connect to the Control Hub, and press **Run**.
+**Or with Wi-Fi and a browser:**
+1. Join the hub's Wi-Fi (`39734-RC`) and open `http://192.168.43.1:8080`, then click **Manage**.
+2. Under **Update Robot Controller App**, choose `TeamCode-debug.apk` (from `TeamCode/build/outputs/apk/debug/`) and click **Update** (it may say "Update & Reboot").
+3. Stay on that Wi-Fi until the page says it is finished. The hub restarts its app.
 
-**Programming (robot on a box, wheels in the air)**
-- [ ] 4. Run **Test: What's Connected** to see every device and spin one motor at a time, then **Test: Drive Motors**.
-  - Hold X/Y/A/B. Each wheel must roll **forward**, and its tick count must go **up**.
-  - If a wheel rolls backward, flip its `REVERSE_...` setting in `RobotConfig.java`.
+Then on the Driver Hub, the new programs show up: **Tests** (right-hand list) and **BIOBUZZ** (both lists).
 
-**Programming (robot on the floor)**
-- [ ] 5. Run **Test: Odometry + Waypoints** and do the 3 checks:
-  - Push the robot **48 in forward** along a tape measure. It should read about 48. If not, check the wheel size and ticks-per-rev settings.
-  - Push it **48 in sideways**. If it reads short, raise `STRAFE_MULTIPLIER` (set it to 48 ÷ the number it shows).
-  - **Spin it 10 times** and put it back where it started. The heading should be back near 0°.
-- [ ] 6. **Launcher:**
-  - Run TeleOp, press A on gamepad 2, then hold RB to shoot.
-  - Use dpad up/down until POLLEN lands in the CELL.
-  - Put that number in `LAUNCH_RPM`.
-- [ ] 7. **Limelight (if we have one):**
-  - Plug it into a laptop and open `http://limelight.local:5801`.
-  - **Pipeline 0:** AprilTag, family 36h11.
-  - **Pipeline 2:** Neural Detector. Upload the 2 files from `limelight/model/`. Set CPU runtime, confidence 0.3, **exposure 2000**, gain 15.
-  - Mount it tilted **up**, because the HIVE tags are on the **bottom** of the CELLs.
-  - Run **Test: Vision**. Write down `tx` when the launcher is lined up, and put it in `AIM_TX_OFFSET_DEG`. Write down the pollen `area` when a ball is at the intake, and put it in `CHASE_STOP_AREA`.
-- [ ] 8. **Field positions (needs a field or taped-out tiles):**
-  - Put the robot at Start 1 on the **red** side.
-  - Run **Test: Odometry + Waypoints**, drive to the launch spot, the search spot and the LOADING ZONE, and press **A** at each one.
-  - Copy the numbers it shows into `FieldPoses.java`. **The numbers in there now are placeholders.**
-- [ ] 9. **Blue side:** check `Alliance.SYMMETRY` against the field drawings in the manual (Figures 9-4/9-5). `ROTATE` means the field is rotated 180°, `MIRROR` means it's a left/right mirror image. Then do one blue test run.
-- [ ] 10. **Time the Auto.** It must be parked before 30 s. If it isn't, lower `AUTO_PARK_DEADLINE_S` or turn the pollen hunt off.
+### Run the tests in this order
+All of them are in the TeleOp list, group **Tests**. Each one shows its buttons on the screen.
+
+| Test | Robot | What to check | If it's wrong |
+|---|---|---|---|
+| **00: Robot Check** | anywhere | Every part says OK. Run this before every match too | Fix the name in Configure Robot, or the cable |
+| **01: What's Connected** | on a box | Lists every device. Spin one motor at a time | |
+| **02: Drive Motors** | on a box | X / Y / A / B each spin the right wheel, **forward**, ticks go **up** | Flip that wheel's `REVERSE_...` |
+| **03: Odometry** | on the floor | Push forward: x up. Push left: y up. Press X to measure the pods (it spins!) and copy the 2 numbers | Flip `REVERSE_FORWARD_POD` / `REVERSE_STRAFE_POD` |
+| **04: Auto Driving** | 5 ft of space | Drives 48 in, turns, makes a square, and ends on its tape mark | Lower `MOVE_KP` / `TURN_KP` if it shakes |
+| **05: Intake** | on a box | Everything pulls balls **in** | Flip `REVERSE_INTAKE...` |
+| **06: Launcher** | aimed at a CELL | Change the speed until shots land, copy it to `LAUNCH_RPM` | |
+| **07: Camera** | on the floor | Sees POLLEN and the HIVE tags | See the Limelight setup below |
+| **08: Hive Aim** | near the HIVE | Hold A: turns to the upward CELL | `AIM_TURN_KP`, `AIM_TX_OFFSET_DEG` |
+| **09: Collect Pollen** | balls on the floor | Finds and picks up balls. **Count them yourself:** never more than the screen says | `CHASE_STOP_AREA`, `REACH_SIDE_BALLS` |
+| **10: Auto Steps** | on the field | Runs the real Auto one step at a time | Fix `FieldPoses.java` |
+
+**Limelight setup (once):** plug it into a laptop and open `http://limelight.local:5801`.
+- **Pipeline 0:** AprilTag, family 36h11.
+- **Pipeline 2:** Neural Detector. Upload the 2 files from `limelight/model/`. CPU runtime, confidence 0.3, **exposure 2000**, gain 15.
+- Mount it tilted **up**, because the HIVE tags are on the **bottom** of the CELLs.
+
+### Before the first full Auto
+- [ ] **Measure the field.** The numbers in `FieldPoses.java` are **placeholders**. Put the robot at Start 1 on the **red** side, run Test 03, drive to each spot and press **A**. Copy the numbers and set `MEASURED = true`.
+- [ ] **Check the blue side.** Compare `Alliance.SYMMETRY` with the field drawings in the manual (Figures 9-4/9-5): `ROTATE` means the field is turned 180°, `MIRROR` means it's a mirror image.
+- [ ] Run **Test 10** step by step for red, then blue.
+- [ ] **Time the full Auto.** It must be parked before 30 s. If it isn't, lower `AUTO_PARK_DEADLINE_S`.
+
+Until then, use **Simple Auto - LEAVE only**.
 
 ---
 
@@ -262,9 +299,10 @@ Do these in order, and check each one off.
 | Problem | Likely cause | Fix |
 |---|---|---|
 | `Unable to find a hardware device with name "..."` | The program wants a device that isn't in the active robot configuration | Read the name in quotes. On the Driver Station: ⋮ → Configure Robot → add or rename that device, Save, Activate |
-| `No front left drive motor. ...` | None of the motor names look like that wheel | The message lists the names it did find. Rename the right one (`left_front_drive`, `frontLeft`, `FL` and similar all work) |
+| `No front left drive motor. ...` | None of the motor names look like that wheel | The message lists the names it did find. Rename the right one (`frontLeft`, `left_front_drive`, `FL` and similar all work) |
+| "Pinpoint ... FAILED, using wheel encoders" | A pod or Pinpoint cable came loose | Check the cables, then restart the program |
 | "NOT FOUND in config: ..." on the screen | A name in the configuration doesn't match | Fix the name on the Driver Station, or in `RobotConfig.java` |
-| Robot spins when you push forward | A drive motor is reversed | Run **Test: Drive Motors** and flip that wheel's `REVERSE_...` |
+| Robot spins when you push forward | A drive motor is reversed | Run **Test 02** and flip that wheel's `REVERSE_...` |
 | Strafing goes diagonal | The front and back motors are swapped | Swap the names, or swap the cables |
 | Odometry says it moved but it didn't (or the opposite) | Encoder cable in the wrong port | Each encoder goes next to its own motor's port |
 | Launcher speed jumps around / "READY" never shows | Launcher encoder cable not plugged in, or in the wrong port | Check the cable. The speed should hold steady in telemetry |
@@ -278,8 +316,8 @@ Do these in order, and check each one off.
 ---
 
 ## 9. Game rules the code follows
-- **G402:** in Auto, the pollen hunt stops before the robot gets near the center line, so we never go onto the other alliance's side.
-- **G407:** the robot never collects more than 4 balls at once.
+- **G402:** in Auto, collecting stops before the robot gets near the center line, so we never go onto the other alliance's side.
+- **G407 (4 balls at most):** in Auto, one pickup counts every ball the intake could reach, and it skips piles that could go over 4. There is no ball sensor, so check it with Test 09. In TeleOp, the drivers have to count.
 - **G403:** the robot stops completely at the end of Auto.
 - **G417:** it only launches at the **upward** CELL. That's the only legal way to TIP the HIVE.
 - **R702 / R704:** it uses only the Limelight 3A camera, with no video streaming, and doesn't use FTC Dashboard (banned during matches).
@@ -295,5 +333,5 @@ Do these in order, and check each one off.
 ## 11. Credits
 - The **pollen camera model, the pile-picking logic and the Limelight settings** come from [biobuzz-pollen-vision](https://github.com/SASApantheon5193/biobuzz-pollen-vision) by FTC Teams 5193 and 10653 (MIT License, see `LICENSE-pollen-vision`).
 - That model was trained on the Roboflow datasets *Biobuzz Pollen* (Junipers Workspace) and *FTC BIOBUZZ Grounded Game Pieces* (Calins Workspace), both CC BY 4.0.
-- The **device names, motor directions and launcher settings** match goBILDA's [StarterBot with Mecanum Wheels](https://www.gobilda.com/ftc-starterbot-with-mecanum-wheels-resource-guide-2026-2027/) example code.
+- The **launcher names and settings** match goBILDA's [StarterBot with Mecanum Wheels](https://www.gobilda.com/ftc-starterbot-with-mecanum-wheels-resource-guide-2026-2027/) example code.
 - The **project template** is the official [FtcRobotController](https://github.com/FIRST-Tech-Challenge/FtcRobotController) v12.0 (`README-FTC-SDK.md`).

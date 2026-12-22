@@ -5,8 +5,9 @@ import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 /**
  * EVERY robot-specific number lives here. Change this file first.
  *
- * The defaults match the goBILDA FTC StarterBot with Mecanum Wheels (2026-27), including
- * the device names used in goBILDA's own example code, so the StarterBot needs no changes here.
+ * The drive and intake names and directions are the ones from our first test program ("Mecanum Drive"),
+ * so the robot configuration that already works needs no changes. The launcher names and numbers
+ * are from goBILDA's StarterBot example code.
  * Names must match the device names in your Driver Station robot configuration.
  * Anything marked TUNE has a reasonable default but should be measured on your robot.
  * Any device that is missing from the configuration is skipped (the code still runs),
@@ -19,63 +20,42 @@ public final class RobotConfig {
     // Drivetrain (mecanum)
     // =====================================================================
     // StarterBot: 4 x goBILDA 5203 312 rpm motors, 104 mm GripForce mecanum wheels (Strafer chassis)
-    public static String FRONT_LEFT = "left_front_drive";
-    public static String FRONT_RIGHT = "right_front_drive";
-    public static String BACK_LEFT = "left_back_drive";
-    public static String BACK_RIGHT = "right_back_drive";
-    /** Run "Test: Drive Motors" first. If a wheel spins backward, flip its flag here. */
+    public static String FRONT_LEFT = "frontLeft";
+    public static String FRONT_RIGHT = "frontRight";
+    public static String BACK_LEFT = "backLeft";
+    public static String BACK_RIGHT = "backRight";
+    /** Run "Test 02: Drive Motors" first. If a wheel spins backward, flip its flag here. */
     public static boolean REVERSE_FRONT_LEFT = true;
     public static boolean REVERSE_BACK_LEFT = true;
     public static boolean REVERSE_FRONT_RIGHT = false;
     public static boolean REVERSE_BACK_RIGHT = false;
 
     // =====================================================================
-    // Odometry (tick-based)
+    // Odometry (where are we on the field?)
     // =====================================================================
-    public enum OdometryMode {
-        /** Two parallel dead wheels (left/right) + one perpendicular wheel. Most accurate. */
-        THREE_DEAD_WHEELS,
-        /** One parallel + one perpendicular dead wheel, heading from the hub IMU. */
-        TWO_DEAD_WHEELS_IMU,
-        /** No dead wheels: uses the 4 drive motor encoders, heading from the hub IMU. */
-        DRIVE_ENCODERS_IMU
-    }
-    /**
-     * Pick the one that matches your robot. The StarterBot has no odometry pods, so it uses
-     * DRIVE_ENCODERS_IMU. If you add 2 goBILDA odometry pods, plug them into the 2 free motor
-     * encoder ports on the Expansion Hub and switch to TWO_DEAD_WHEELS_IMU (more accurate).
-     */
-    public static OdometryMode ODOMETRY_MODE = OdometryMode.DRIVE_ENCODERS_IMU;
+    // --- goBILDA Pinpoint computer + 2 odometry pods (our main system) ---
+    /** false = ignore the Pinpoint and use the drive motor encoders. Also happens by itself if it is missing. */
+    public static boolean USE_PINPOINT = true;
+    public static String PINPOINT = "pinpoint";
+    /** We bought the 4-Bar pods. Set true only if the robot has the older Swingarm pods. */
+    public static boolean SWINGARM_PODS = false;
+    /** Run "Test 03: Odometry". Push the robot forward: x must go UP. Push it left: y must go UP. */
+    public static boolean REVERSE_FORWARD_POD = false;
+    public static boolean REVERSE_STRAFE_POD = false;
+    /** MEASURE (Test 03 does it for you): how far LEFT of the robot's center the forward pod is. Right = negative. */
+    public static double FORWARD_POD_LEFT_IN = 0.0;
+    /** MEASURE (Test 03 does it for you): how far in FRONT of the center the sideways pod is. Behind = negative. */
+    public static double STRAFE_POD_FORWARD_IN = 0.0;
 
-    // --- Drive-motor encoders (DRIVE_ENCODERS_IMU) ---
-    // Defaults: goBILDA 5203 312 rpm (537.7 ticks/rev) with 104 mm mecanum wheels.
-    public static double DRIVE_TICKS_PER_REV = 537.7;      // TUNE: your motor's ticks per output rev
+    // --- Drive motor encoders + hub gyro (the backup system) ---
+    // goBILDA 5203 312 rpm motor (537.7 ticks per turn) with 104 mm mecanum wheels.
+    public static double DRIVE_TICKS_PER_REV = 537.7;
     public static double DRIVE_WHEEL_DIAMETER_IN = 4.094;  // 104 mm
-    public static double DRIVE_GEAR_RATIO = 1.0;           // wheel revs per motor output rev
-    /** Mecanum wheels slip sideways. Push the robot 48 in sideways; set this to 48 / measured. TUNE */
-    public static double STRAFE_MULTIPLIER = 1.1;
-
-    // --- Dead wheels (THREE_DEAD_WHEELS / TWO_DEAD_WHEELS_IMU) ---
-    // A dead wheel plugs into a motor port's encoder input. Its "name" is the name of the
-    // MOTOR configured on that port (e.g. if the left pod is on the frontLeftMotor port,
-    // set ODO_LEFT = "frontLeftMotor").
-    public static String ODO_LEFT = "odoLeft";
-    public static String ODO_RIGHT = "odoRight";   // also used as the single parallel wheel in TWO_DEAD_WHEELS_IMU
-    public static String ODO_PERP = "odoPerp";
-    // Defaults: goBILDA 4-Bar / Swingarm pod, 2000 ticks/rev, 32 mm wheel.
-    // REV Through Bore encoder + 35 mm wheel: 8192 ticks/rev, 1.378 in.
-    public static double DEAD_WHEEL_TICKS_PER_REV = 2000;
-    public static double DEAD_WHEEL_DIAMETER_IN = 1.26;
-    /** Run "Test: Odometry". Push the robot forward: left/right must count UP. Push left: perp must count UP. */
-    public static boolean REVERSE_ODO_LEFT = false;
-    public static boolean REVERSE_ODO_RIGHT = false;
-    public static boolean REVERSE_ODO_PERP = false;
-    /** Distance between the left and right dead wheels (THREE_DEAD_WHEELS). TUNE with the spin test. */
-    public static double TRACK_WIDTH_IN = 12.0;
-    /** How far the perpendicular wheel is in FRONT of the robot's center (negative = behind). */
-    public static double PERP_FORWARD_OFFSET_IN = -6.0;
-    /** TWO_DEAD_WHEELS_IMU: how far LEFT of center the parallel wheel is (negative = right). */
-    public static double PARALLEL_LEFT_OFFSET_IN = -6.0;
+    /**
+     * Mecanum wheels slip when going sideways, so the robot moves less than the wheels say.
+     * TUNE: push it 48 in sideways and set this to 48 / (distance shown with this at 1.0).
+     */
+    public static double STRAFE_MULTIPLIER = 0.9;
 
     // --- IMU (built into the Control Hub) ---
     public static String IMU_NAME = "imu";
@@ -90,10 +70,10 @@ public final class RobotConfig {
     // StarterBot: one intake motor + two continuous-rotation servos spinning the Gecko wheels.
     public static String INTAKE = "intake";
     public static boolean REVERSE_INTAKE = false;
-    public static String INTAKE_SERVO_LEFT = "left_intake_servo";
-    public static String INTAKE_SERVO_RIGHT = "right_intake_servo";
-    public static boolean REVERSE_INTAKE_SERVO_LEFT = false;
-    public static boolean REVERSE_INTAKE_SERVO_RIGHT = true;
+    public static String INTAKE_SERVO_LEFT = "leftIntake";
+    public static String INTAKE_SERVO_RIGHT = "rightIntake";
+    public static boolean REVERSE_INTAKE_SERVO_LEFT = true;
+    public static boolean REVERSE_INTAKE_SERVO_RIGHT = false;
     public static double INTAKE_POWER = 1.0;
     public static double OUTTAKE_POWER = -0.6;
     /** Intake speed while it pushes balls up to the launcher (goBILDA example adds 0.5). */
@@ -142,7 +122,22 @@ public final class RobotConfig {
     public static double CHASE_TX_DEADBAND_DEG = 2.0;
     public static double CHASE_FAR_AREA = 0.02;    // full speed while the ball is smaller than this
     public static double CHASE_STOP_AREA = 0.14;   // ball is at the intake: stop (TUNE for your camera height)
+    /** The ball must be this close to straight ahead before we roll over it. */
+    public static double CHASE_LINED_UP_DEG = 6.0;
     public static double CHASE_LOST_TIMEOUT_S = 0.5;
+    /** Ball reached the intake: roll over it at this power for this long. TUNE */
+    public static double PICKUP_POWER = 0.25;
+    public static double PICKUP_SECONDS = 0.6;
+    /**
+     * G407 (never hold more than 4). There is no ball sensor, so one pickup counts EVERY ball the
+     * intake could reach: this far to each side, and this far behind the nearest ball. Measured in
+     * ball widths. Bigger = safer, but collects fewer. Check with Test 09.
+     */
+    public static double REACH_SIDE_BALLS = 2.0;
+    public static double REACH_DEEP_BALLS = 2.0;
+    /** Turn at this power to look for POLLEN, and give up after this long with none in view. */
+    public static double LOOK_AROUND_POWER = 0.25;
+    public static double LOOK_AROUND_SECONDS = 5.0;
 
     // HIVE aiming from the AprilTags on the bottom of each CELL
     public static double AIM_TURN_KP = 0.025;      // turn power per degree of tx
@@ -152,7 +147,7 @@ public final class RobotConfig {
     public static double AIM_TX_OFFSET_DEG = 0.0;
 
     // =====================================================================
-    // Autonomous path following
+    // Autonomous driving
     // =====================================================================
     public static double MOVE_KP = 0.055;          // power per inch of position error
     public static double TURN_KP = 1.4;            // power per radian of heading error
@@ -161,6 +156,11 @@ public final class RobotConfig {
     public static double MOVE_MIN_POWER = 0.09;    // enough to overcome friction
     public static double POSITION_TOLERANCE_IN = 1.0;
     public static double HEADING_TOLERANCE_DEG = 2.0;
+    /** It must stay on target this long, so it does not count a spot it is sliding through. */
+    public static double SETTLE_SECONDS = 0.10;
+    /** Only launch when we are this close to the launch spot (and roughly facing the HIVE). */
+    public static double LAUNCH_SPOT_TOLERANCE_IN = 8.0;
+    public static double LAUNCH_HEADING_TOLERANCE_DEG = 8.0;
 
     // =====================================================================
     // Match rules (BIOBUZZ 2026-27)
@@ -170,6 +170,9 @@ public final class RobotConfig {
     public static double AUTO_PARK_DEADLINE_S = 25.0;
     /** G407: never CONTROL more than 4 scoring elements. */
     public static int MAX_CONTROLLED = 4;
-    /** G402: in AUTO, keep the robot center at least this far from the center line on our side. */
-    public static double AUTO_SIDE_MARGIN_IN = 10.0;
+    /**
+     * G402: in AUTO, keep the robot CENTER at least this far from the center line.
+     * An 18 in robot turned 45 degrees sticks out 12.7 in, plus a little room to brake.
+     */
+    public static double AUTO_SIDE_MARGIN_IN = 16.0;
 }

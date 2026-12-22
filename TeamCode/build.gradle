@@ -22,8 +22,23 @@ android {
     packagingOptions {
         jniLibs.useLegacyPackaging true
     }
+
+    // For the robot simulator in src/test (runs on a laptop, no robot needed).
+    testOptions {
+        unitTests.returnDefaultValues = true
+        unitTests.all {
+            maxParallelForks = 7   // the simulated matches run in real time, so run them side by side
+            testLogging {
+                events "passed", "failed"
+                showStandardStreams = true
+                exceptionFormat = "full"
+            }
+        }
+    }
 }
 
 dependencies {
     implementation project(':FtcRobotController')
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20231013'
 }

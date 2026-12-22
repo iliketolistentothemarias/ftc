@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.tuning;
+package org.firstinspires.ftc.teamcode.tests;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -19,8 +19,8 @@ import java.util.List;
  *   dpad up/down = pick a motor     HOLD A = spin it at 20%     HOLD B = spin it backward
  * Turn a wheel by hand and watch which tick count changes to see which motor it is.
  */
-@TeleOp(name = "Test: What's Connected", group = "Setup")
-public class WhatsConnected extends LinearOpMode {
+@TeleOp(name = "Test 01: What's Connected", group = "Tests")
+public class Test01WhatsConnected extends LinearOpMode {
     @Override
     public void runOpMode() {
         List<String> motors = new ArrayList<>(hardwareMap.getAllNames(DcMotor.class));

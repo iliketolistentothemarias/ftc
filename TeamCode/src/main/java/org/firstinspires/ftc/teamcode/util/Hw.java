@@ -7,10 +7,11 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /** Looks up devices without crashing when one is missing, and remembers what was missing. */
 public final class Hw {
-    public static final List<String> missing = new ArrayList<>();
+    public static final List<String> missing = new CopyOnWriteArrayList<>();
 
     private Hw() {}
 

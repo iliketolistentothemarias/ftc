@@ -14,11 +14,15 @@ import org.firstinspires.ftc.teamcode.util.Pose2d;
  *   the field is 144 x 144 in, so walls are at x = +-72 and y = +-72
  *
  * THESE ARE PLACEHOLDERS. The manual only gives positions in figures, so measure your field:
- *   1. Put the robot at a start position and run "Test: Odometry" with that start selected.
+ *   1. Put the robot at a start position and run "Test 03: Odometry" with that start selected.
  *   2. Drive by hand to each spot below; press A to record. Copy the numbers in here.
+ *   3. Set MEASURED = true. Until then AUTO shows a warning on the Driver Station.
  */
 public final class FieldPoses {
     private FieldPoses() {}
+
+    /** Change to true after you replaced the placeholder numbers below with measured ones. */
+    public static boolean MEASURED = false;
 
     /** Starting spots. Must touch the wall, not be in the LOADING ZONE, and hold exactly 4 POLLEN (G304). */
     public enum Start {

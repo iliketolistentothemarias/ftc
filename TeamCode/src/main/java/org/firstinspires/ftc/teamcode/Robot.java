@@ -5,10 +5,10 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.odometry.Odometry;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Launcher;
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
-import org.firstinspires.ftc.teamcode.subsystems.Odometry;
 import org.firstinspires.ftc.teamcode.util.Hw;
 import org.firstinspires.ftc.teamcode.util.Pose2d;
 import org.firstinspires.ftc.teamcode.vision.Vision;
@@ -57,8 +57,9 @@ public class Robot {
     }
 
     public void addTelemetry(Telemetry t) {
-        t.addData("Pose", pose());
-        t.addData("Flywheel rpm", "%.0f / %.0f %s", launcher.getRpm(), launcher.getTargetRpm(),
+        t.addData("Position (x, y, heading)", pose());
+        t.addData("Odometry", odometry.status());
+        t.addData("Launcher rpm", "%.0f / %.0f %s", launcher.getRpm(), launcher.getTargetRpm(),
                 launcher.atSpeed() ? "READY" : "");
         t.addData("Loop", "%.0f ms", loopMs);
         if (!Hw.missing.isEmpty()) t.addData("NOT FOUND in config", Hw.missingSummary());
