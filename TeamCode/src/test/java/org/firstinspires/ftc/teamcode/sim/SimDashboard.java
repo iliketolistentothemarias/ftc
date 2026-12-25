@@ -53,7 +53,7 @@ public class SimDashboard extends NanoHTTPD {
         System.out.println("Open http://localhost:8090/dashboard   (Ctrl+C to end)");
         SimCamera camera = new SimCamera();
         while (true) {
-            SimRobot robot = new SimRobot(Alliance.RED, FieldPoses.Start.HIVE_SIDE.redPose);
+            SimRobot robot = new SimRobot(Alliance.RED, FieldPoses.Start.BY_OUR_CELL.redPose);
             camera.robot = robot;
             SimDriverStation ds = new SimDriverStation(auto ? new AutoRed() : new Test11DashboardControl(),
                     robot.hardware(!onlyWheels, !onlyWheels, !onlyWheels));

@@ -118,6 +118,10 @@ public class DashboardSimTest {
 
     @Test public void matchProgramsCanOnlyBeWatched() throws Exception {
         run(new TeleOpRed());
+        ds.opMode.gamepad1.x = true; // autopilot off, or the launcher spins up by itself
+        ds.run(0.3);
+        ds.opMode.gamepad1.x = false;
+        ds.run(0.3);
         assertEquals("closed", press(NOTHING));
         assertEquals("closed", press(FORWARD));
         ds.run(0.3);

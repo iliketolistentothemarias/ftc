@@ -259,10 +259,9 @@ public final class Dashboard {
     /** The places from FieldPoses.java, to draw on the map. */
     private static JSONArray spots(Alliance alliance) throws JSONException {
         JSONArray out = new JSONArray();
-        out.put(pose(alliance.fromRed(FieldPoses.Start.HIVE_SIDE.redPose)).put("name", "Start 1"));
-        out.put(pose(alliance.fromRed(FieldPoses.Start.AUDIENCE_SIDE.redPose)).put("name", "Start 2"));
-        out.put(pose(alliance.fromRed(FieldPoses.LAUNCH)).put("name", "Launch"));
-        out.put(pose(alliance.fromRed(FieldPoses.POLLEN_SEARCH)).put("name", "Search"));
+        out.put(pose(alliance.fromRed(FieldPoses.Start.BY_OUR_CELL.redPose)).put("name", "Start 1"));
+        out.put(pose(alliance.fromRed(FieldPoses.Start.BY_THE_DRIVERS.redPose)).put("name", "Start 2"));
+        out.put(pose(alliance.fromRed(FieldPoses.GARDEN)).put("name", "Garden"));
         out.put(pose(alliance.fromRed(FieldPoses.PARK)).put("name", "Park"));
         return out;
     }

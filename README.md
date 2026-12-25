@@ -28,7 +28,7 @@ The repo is a complete Android Studio project on **FTC SDK 12.0**. To put it on 
 | Deadline | Team | What | Status |
 |---|---|---|---|
 | Dec 1 | Programming | Odometry tick system | ✅ Written and simulated: Pinpoint + 2 pods, with the wheel encoders as backup. Needs measuring on the robot (Test 03) |
-| Dec 8 | Programming | Autonomous prototype | ✅ Written and simulated. Needs real field positions and launcher speed |
+| Dec 8 | Programming | Autonomous prototype | ✅ Written and simulated. Field positions come from the official drawings. Needs the launcher tuned (Test 12) |
 | Dec 15 | Building | Full CAD model in Onshape | In progress (Building). **If the design moves away from the StarterBot, tell Programming** (see section 2) |
 | — | Both | Review the vision code from GitHub | ✅ Done. The pollen camera code is built in (section 11) |
 
@@ -45,9 +45,9 @@ The drive and intake names and directions are the ones from our first test progr
 | goBILDA Pinpoint computer + 2 odometry pods | 1 | The **main odometry**: tracks the position on the field | `pinpoint` | Optional* |
 | Intake motor | 1 | Spins the Gecko-wheel intake | `intake` | Optional* |
 | Continuous-rotation servos on the intake | 2 | Spin with the intake motor | `leftIntake`, `rightIntake` | Optional* |
-| Launcher motor (5203 with the 1:1 conversion kit) | 1 | Flywheel that launches POLLEN into the HIVE | `launcher` | Optional* |
+| Launcher motor (5203 with the 1:1 conversion kit) | 1 | Flywheel that launches POLLEN into the HIVE, out over the **back** of the robot | `launcher` | Optional* |
 | "Windmill" continuous-rotation servo | 1 | Feeds balls into the launcher, but only while it's up to speed | `windmillServo` | Optional* |
-| Limelight 3A camera | 1 | Finds POLLEN on the floor and aims at the HIVE | `limelight` | Optional* |
+| Limelight 3A camera | 1 | Sees the HIVE's AprilTags to aim. Mount it **facing the back, tilted up about 40°** | `limelight` | Optional* |
 
 \*If an optional part is missing, the code still runs. The Driver Station shows **"NOT FOUND in config: ..."** so you know what's missing. For example, you can test driving before the launcher is built.
 
@@ -68,9 +68,9 @@ These are the items that matter for the code, checked against our parts list and
 | FTC Starter Kit 2026-27 + Strafer chassis | The robot itself. We get the $674.99 team price on the starter kit | **Must buy.** Already on the list |
 | Spare 12 V battery | A battery runs down over a few matches, and a weak battery makes the launcher shoot short | Strongly recommended |
 | Grounding strap | Static shocks (ESD) can turn the robot off in the middle of a match | Recommended, cheap |
-| **Limelight 3A** | Pollen hunting in Auto, pollen assist and HIVE aim in TeleOp | On our list. It's the only camera the rules allow (R702). **Without it**, Auto still scores by aiming with odometry and skips the pollen hunt |
+| **Limelight 3A** | Sees the HIVE tags: helps the autopilot aim, and shows which CELL is up | On our list. It's the only camera the rules allow (R702). **Without it**, the robot aims with odometry and counts balls to guess when the HIVE TIPS. It works, but scores less |
 | Odometry pack (2 pods + Pinpoint computer, 3203-3110-0002) | Knows where the robot is much better than the wheel encoders | On our list. Plug **both pods into the Pinpoint**, and the Pinpoint into an **I2C port** on the Control Hub (not I2C 0) |
-| **Ball sensor** (color or distance) | The robot can't count balls, so it guesses on the safe side and picks up fewer than it could | Idea for later. Not on our list |
+| **Ball sensor** (color or distance) | Counts balls going in and stops the intake at 4 (rule G407). Without it, the driver has to count | **Worth buying.** A distance or REV color sensor inside the intake, named `ballSensor`. The code already uses it |
 | Black Friday timing | — | Doesn't affect the code. Buy the hubs whenever the budget says |
 
 ---
@@ -111,24 +111,26 @@ You can use any ports, as long as the **names** in the configuration match.
 ## 5. What the robot does in a match
 
 ### Autonomous (30 s): `RED Auto - BIOBUZZ` or `BLUE Auto - BIOBUZZ`
-No drivers touch anything. The robot does this by itself:
+No drivers touch anything. The robot makes its own plan and **makes a new one after every step**. When everything works, it looks like this:
 
-| # | What the robot does | Points |
+| About | What the robot does | Points |
 |---|---|---|
-| 1 | Drives off the wall to the launch spot while the launcher spins up | **LEAVE: 3** |
-| 2 | Turns to face our HIVE's **upward CELL**. The camera reads the AprilTags under it (red 30-37, blue 38-45). Without the camera, it uses odometry | |
-| 3 | Launches the **4 pre-loaded POLLEN** | **2 each** in the CELL, **20 per HIVE TIP** |
-| 4 | *(only with the camera)* Drives to the search spot, finds POLLEN, and picks up to 4 | |
-| 5 | Comes back, aims, and launches again. Repeats 4-5 while there is time | 2 each / 20 per TIP |
-| 6 | At **25 s**, it always stops and drives into our LOADING ZONE | **PARK: 5**, which helps earn the SWARM ranking point |
+| 0-3 s | Drives off the wall while the launcher spins up, and launches 3 POLLEN into the upward CELL. With the 3 NECTAR already in there, the HIVE **TIPS** | **LEAVE: 3, TIP: 20** |
+| 3-5 s | Picks up 3 POLLEN from our GARDEN | |
+| 5-11 s | Drives to the other side, where the raised CELL is now, and launches 4 | |
+| 11-18 s | Takes 4 POLLEN out of the bottom of the far FLOWER and launches them: the second **TIP** | **TIP: 20** |
+| 18-28 s | If one missed: gets 4 more from the side FLOWER and finishes the TIP. If not, it just loads up for TeleOp | |
+| by 30 s | Drives into our LOADING ZONE | **PARK: 5** |
+
+That is **48 points**. A third TIP would need 19 balls, and one robot can only reach 15. Balls that are left in a CELL score nothing in Auto (they count at the end of the match).
 
 **Before the match (during INIT)**, the drive coach sets these on gamepad 1. The screen shows what's selected:
 
 | Button | Option |
 |---|---|
-| Dpad up / down | Start position (1 = near our HIVE, 2 = audience side) |
+| Dpad up / down | Start position. **1:** front on the audience wall, behind our raised CELL (faster). **2:** front on the drivers' wall |
 | Dpad left / right | Wait 0-15 s before moving, so we don't crash into our partner |
-| X | Collect more POLLEN on / off |
+| X | Which POLLEN to collect: everything, not the side FLOWER, not the far FLOWER, or only our pre-loads. Agree on this with your partner |
 | Y | Park on / off |
 
 There is also a backup, **`Simple Auto - LEAVE only`**: it drives 24 in straight forward and stops. It works for both alliances with no camera, launcher or measured field positions.
@@ -138,32 +140,64 @@ INIT also shows **"Hive tags seen"**, which is a quick check that the camera wor
 ### TeleOp (2:00): `RED TeleOp - BIOBUZZ` or `BLUE TeleOp - BIOBUZZ`
 - The Auto automatically picks the matching TeleOp.
 - The robot remembers its position from Auto.
-- Driving, slow mode and the intake work **exactly like our first test program**. Press **Y** for field-centric driving: pushing the stick away from you then always moves the robot away from you, whichever way it faces.
+- It starts with the **AUTOPILOT ON**: the driver drives, and the robot does the rest.
+- **The launcher spins up by itself after START.** Keep hands and faces away, or press **X** first.
 
-**Driver (gamepad 1)**
+**Autopilot ON: driver (gamepad 1)**
 
 | Control | What it does |
 |---|---|
-| Left stick | Drive / strafe |
-| Right stick (left/right) | Turn |
-| Right trigger / left trigger | Intake in / out |
-| Right bumper (hold) | Slow mode, for lining up |
-| **A (hold)** | **Pollen assist:** the camera drives to the best pile of POLLEN and runs the intake. Touch a stick to take control back |
-| **Left bumper (hold)** | **HIVE aim:** the camera turns the robot toward the upward CELL while you strafe. A short buzz means it's lined up |
+| **Left stick** | Drive. Up = away from you, whichever way the robot faces. The intake is always on and points where you drive, so just drive over POLLEN |
+| **Let go of the stick near the HIVE** | It moves to a good spot if needed, aims, and launches until it is empty |
+| Drive toward a FLOWER | It lines itself up. Keep pushing until the POLLEN is in |
+| A (hold) | Drives to the best launch spot and launches |
+| B (hold) | Drives to the LOADING ZONE and PARKS |
+| Right stick | Turn by hand. This always wins |
+| **Left bumper (hold)** | Intake off. **No ball sensor? Hold this when you have 4** (rule G407) |
+| Left trigger / right bumper (hold) | Spit balls out / slow mode |
+| Dpad left | "The other CELL is up", if the robot got it wrong |
 | Back / Share | Reset "forward". Point the robot straight away from you first |
-| Y | Switch between robot-centric (the default) and field-centric driving |
+| **X** | **Autopilot off / on** |
 
-**Operator (gamepad 2)**
+**Autopilot OFF: driver (gamepad 1).** The same as our first test program: left stick drives, right stick turns, triggers run the intake, right bumper is slow. Y switches to field-centric. Hold the left bumper to aim at the HIVE. Hold A to chase POLLEN (only with the camera facing the front).
+
+**Operator (gamepad 2), only needed to help out**
 
 | Control | What it does |
 |---|---|
-| Right trigger | Intake in |
-| Left trigger | Intake out (spit) |
-| A | Launcher on / off (keep it spinning to save time) |
-| **Right bumper (hold)** | **Launch.** The windmill only feeds when the launcher is up to speed |
-| Dpad up / down | Launcher speed ±100 rpm, for tuning |
+| Right bumper (hold) | Launch by hand. It still waits until the launcher is up to speed |
+| Dpad up / down | Autopilot on: shots 1% faster / slower. Off: launcher ±100 rpm |
+| A | Launcher on / off (autopilot off) |
+| X | "The other CELL is up" |
+| Triggers | Intake in / out |
 
-**Buzzes:** both controllers buzz at **1:00 left**, when FLOWER scoring opens and NECTAR is allowed into FLOWERS, and again at **0:20 left**, which means go PARK.
+**Buzzes:** 3 short = the HIVE TIPPED, go to the other side. 2 short = 1:00 left, FLOWER scoring opens. Long = go PARK now (hold B).
+
+**If Auto did not run before TeleOp,** the screen asks where the robot stands. Put it **exactly** there and choose the spot with dpad up / down. The autopilot aims from that position.
+
+### The robot's "brain", in plain words
+It is **not a chatbot (LLM)**. An LLM needs far more memory than the Control Hub's 1 GB, it takes seconds to answer, and there is no internet in a match. This runs on the hub, thinks many moves ahead, and gives the same answer every time:
+
+| Part | File | What it does |
+|---|---|---|
+| Eyes | `vision/Vision.java` | The Limelight sees the HIVE's AprilTags |
+| Which CELL is up? | `brain/HiveTracker.java` | Combines tags it sees, tags that disappear, and counting balls |
+| Can I score from here? | `brain/ShotPlanner.java` | Calculates the ball's flight, with air drag and the robot's own movement: direction, launcher speed, and the **chance** it goes in |
+| Aim and fire | `brain/AutoLauncher.java` | Only feeds when the chance is good, the aim is right, the wheel is at speed and the HIVE is not tipping |
+| What next? | `brain/Brain.java` | Tries **every** order of launching, collecting and parking that fits in the time left, and picks the most points |
+| Drive | `brain/Navigator.java` | As fast as the wheels can go, and around the HIVE frame |
+
+### What the simulator says
+These are **simulated** matches with small random errors (crooked start, uneven shots, a slightly wrong camera angle). The real robot will do worse until it is tuned.
+
+| | Old code | This code |
+|---|---|---|
+| Auto | 3 points | **46.5 points** on average (80 matches). 2 TIPS in 74 of 80 |
+| Auto, no camera | | 1.5 TIPS |
+| Auto, FLOWERS already empty | | 1 TIP |
+| TeleOp, pretend driver using only the left stick, then B to PARK | | **about 5 TIPS** |
+
+Known weak spot: with no ball sensor, a ball that missed can roll in front of the intake and become a 5th ball.
 
 ---
 
@@ -180,7 +214,16 @@ TeamCode/src/main/java/org/firstinspires/ftc/teamcode/
 │
 ├── config/                  ← CHANGE NUMBERS HERE, not in the other files
 │   ├── RobotConfig.java     ← THE settings file: names, directions, speeds, sizes
-│   └── FieldPoses.java      ← where Auto drives (start, launch, search, park)
+│   ├── Field.java           ← sizes and places from the official field drawings
+│   └── FieldPoses.java      ← where Auto starts, collects and parks
+│
+├── brain/                   ← the autopilot (see section 5)
+│   ├── Autopilot.java       ← ties these together
+│   ├── Brain.java           ← what to do next
+│   ├── HiveTracker.java     ← which CELL is up
+│   ├── ShotPlanner.java     ← how to hit it
+│   ├── AutoLauncher.java    ← aim and launch
+│   └── Navigator.java       ← fast driving
 │
 ├── subsystems/              ← one file per part of the robot
 │   ├── MecanumDrive.java    ← the 4 wheels
@@ -202,7 +245,7 @@ TeamCode/src/main/java/org/firstinspires/ftc/teamcode/
 │   └── PodCalibrator.java   ← works out where the odometry pods are mounted
 │
 ├── auto/
-│   ├── AutoActions.java     ← the building blocks: driveTo, aimAtHive, launch, collectPollen
+│   ├── AutoActions.java     ← the building blocks: fastDrive, launchFrom, collectFrom, waitForTip
 │   └── AutoMenu.java        ← the choices during INIT
 │
 ├── dashboard/               ← the live page on the laptop (see section 7)
@@ -232,18 +275,18 @@ limelight/model/             ← the pollen-detecting neural network to upload t
 ### Writing your own Auto
 An Auto is a list of steps, and each step waits until it is finished:
 ```java
-auto.driveTo("launch spot", launchSpot, 0.75, 4.0);   // where, max power, time limit (s)
-auto.aimAtHive(launchSpot);
-auto.launch(4);
-auto.driveTo("PARK", parkSpot, 0.75, 5.0);
+auto.launchFrom(spot, 4);                     // drive there while aiming, launch 4
+auto.collectFrom(flower, 4);                  // line up, intake on, room for 4
+auto.fastDrive("PARK", pilot.brain.park(), 5); // time limit in seconds
 ```
+You normally don't need to: change `FieldPoses.java`, or choose the options during INIT.
 
 ### Run the simulator (no robot needed)
-It runs the real code against a pretend robot, in about 30 seconds. Do this after every code change:
+It runs the real code against a pretend robot, field and HIVE, in about a minute. Do this after every code change:
 ```bash
 ./gradlew :TeamCode:testDebugUnitTest
 ```
-It checks that every program starts and stops cleanly, RED and BLUE Auto launch and park correctly, the robot never holds more than 4 balls or goes near the center line, and Auto survives a missing camera or a Pinpoint cable falling out.
+It plays 80 full Autos and 24 full TeleOps. It checks that every program starts and stops cleanly, the robot PARKS, stays off the center line, never launches while the HIVE tips, and never takes a 5th ball when it has a ball sensor. It also tries a missing camera, empty FLOWERS, a partner that TIPS our HIVE, and a Pinpoint cable falling out.
 
 ### Field coordinates (used in `FieldPoses.java`)
 - Measured in inches from the **center of the field**.
@@ -280,12 +323,13 @@ All of them are in the TeleOp list, group **Tests**. Each one shows its buttons 
 | **03: Odometry** | on the floor | Push forward: x up. Push left: y up. Press X to measure the pods (it spins!) and copy the 2 numbers | Flip `REVERSE_FORWARD_POD` / `REVERSE_STRAFE_POD` |
 | **04: Auto Driving** | 5 ft of space | Drives 48 in, turns, makes a square, and ends on its tape mark | Lower `MOVE_KP` / `TURN_KP` if it shakes |
 | **05: Intake** | on a box | Everything pulls balls **in** | Flip `REVERSE_INTAKE...` |
-| **06: Launcher** | aimed at a CELL | Change the speed until shots land, copy it to `LAUNCH_RPM` | |
+| **06: Launcher** | on a box | The launcher speeds up and holds its speed, and the windmill feeds | `REVERSE_FLYWHEEL`, `REVERSE_FEEDER` |
 | **07: Camera** | on the floor | Sees POLLEN and the HIVE tags | See the Limelight setup below |
-| **08: Hive Aim** | near the HIVE | Hold A: turns to the upward CELL | `AIM_TURN_KP`, `AIM_TX_OFFSET_DEG` |
-| **09: Collect Pollen** | balls on the floor | Finds and picks up balls. **Count them yourself:** never more than the screen says | `CHASE_STOP_AREA`, `REACH_SIDE_BALLS` |
-| **10: Auto Steps** | on the field | Runs the real Auto one step at a time | Fix `FieldPoses.java` |
+| **08: Hive Aim** | near the HIVE, back toward it | Hold A: turns to the upward CELL | `AIM_TURN_KP`, `AIM_TX_OFFSET_DEG` |
+| **09: Collect Pollen** | balls on the floor, **camera facing the front** (skip it otherwise) | Finds and picks up balls. **Count them yourself:** never more than the screen says | `CHASE_STOP_AREA`, `REACH_SIDE_BALLS` |
+| **10: Auto Steps** | on the field | Runs the Auto moves one at a time: each FLOWER, the GARDEN, launch, PARK | `FLOWER_DOCK_IN`, `GARDEN`, `FLOWER_SECONDS` |
 | **11: Dashboard Control** | clear space | Move the robot from the laptop (see below) | |
+| **12: Shot Tuning** | on the field, at Start 1 red | **The most important one.** Hold A: it aims and launches. Too short / too long: dpad up / down | Copy `LAUNCH_SPEED_SHARE` into `RobotConfig.java` |
 
 ### Watch the robot live on a laptop
 1. Join the hub's Wi-Fi (`39734-RC`). The laptop has no internet while it is on this Wi-Fi.
@@ -321,13 +365,16 @@ Then open `http://localhost:8090/dashboard`. Add `--args=auto` to watch the RED 
 **Limelight setup (once):** plug it into a laptop and open `http://limelight.local:5801`.
 - **Pipeline 0:** AprilTag, family 36h11.
 - **Pipeline 2:** Neural Detector. Upload the 2 files from `limelight/model/`. CPU runtime, confidence 0.3, **exposure 2000**, gain 15.
-- Mount it tilted **up**, because the HIVE tags are on the **bottom** of the CELLs.
+- Mount it on the robot facing the **back** (the launcher side) and tilted **up about 40°**, because the HIVE tags are on the **bottom** of the CELLs. Mounted another way? Change `CAMERA_FACES_BACK`, `CAMERA_TILT_DEG`, `CAMERA_HEIGHT_IN` and `CAMERA_FORWARD_IN`.
 
 ### Before the first full Auto
-- [ ] **Measure the field.** The numbers in `FieldPoses.java` are **placeholders**. Put the robot at Start 1 on the **red** side, run Test 03, drive to each spot and press **A**. Copy the numbers and set `MEASURED = true`.
-- [ ] **Check the blue side.** Compare `Alliance.SYMMETRY` with the field drawings in the manual (Figures 9-4/9-5): `ROTATE` means the field is turned 180°, `MIRROR` means it's a mirror image.
-- [ ] Run **Test 10** step by step for red, then blue.
-- [ ] **Time the full Auto.** It must be parked before 30 s. If it isn't, lower `AUTO_PARK_DEADLINE_S`.
+Do these in order. The autopilot in TeleOp needs steps 1-3 too.
+- [ ] **1. Odometry.** Test 03 is right: push the robot 48 in and it says 48. Aiming depends on this.
+- [ ] **2. Measure the launcher.** `LAUNCH_ANGLE_DEG` (how steep the ball leaves), `LAUNCH_HEIGHT_IN` and `LAUNCH_EXIT_FROM_CENTER_IN` are **our best guess** from photos and other teams' numbers. Film a shot from the side.
+- [ ] **3. Test 12.** Launch from about 45, 55 and 65 in and set `LAUNCH_SPEED_SHARE`. Wear safety glasses.
+- [ ] **4. Camera tilt.** Test 12 also shows what `CAMERA_TILT_DEG` should be. Copy it, then you can set `CAMERA_CORRECTS_POSITION = true`.
+- [ ] **5. Test 10.** Check that the intake really pulls POLLEN out of the FLOWERS and how far away the robot must stand (`FLOWER_DOCK_IN`). Do red, then blue.
+- [ ] **6. Full Auto, slowly.** Set `TOP_SPEED = 30` first. Raise it to 60 when it drives cleanly.
 
 Until then, use **Simple Auto - LEAVE only**.
 
@@ -346,7 +393,10 @@ Until then, use **Simple Auto - LEAVE only**.
 | Odometry says it moved but it didn't (or the opposite) | Encoder cable in the wrong port | Each encoder goes next to its own motor's port |
 | Launcher speed jumps around / "READY" never shows | Launcher encoder cable not plugged in, or in the wrong port | Check the cable. The speed should hold steady in telemetry |
 | Windmill or intake servo only moves a little | Servo is in standard mode | Set it to continuous mode with the goBILDA Servo Programmer |
-| Shots land short late in the day | Battery is low | Swap in the spare battery |
+| Shots land short late in the day | Battery is low | Swap in the spare battery. During a match: gamepad 2 dpad up |
+| The autopilot aims at the wrong CELL | It missed a TIP | Driver dpad left, or operator X |
+| Everything it does is shifted to one side | It started in the wrong spot, or a wheel slipped | Start exactly on the spot. In a match: X (autopilot off) |
+| It drives past its target or the wheels slip | Too fast for the floor | Lower `TOP_SPEED`, `SPEED_UP` and `SLOW_DOWN` |
 | Pollen chase turns *away* from the ball | Camera is mounted upside down | Set `CAMERA_UPSIDE_DOWN = true` |
 | "Hive tags seen: none" | Camera can't see under the CELL | Tilt the camera up more. Check pipeline 0 is AprilTag |
 | Field-centric driving feels rotated | Heading is off | Point the robot straight away from you and press **Back** |
@@ -355,10 +405,11 @@ Until then, use **Simple Auto - LEAVE only**.
 ---
 
 ## 9. Game rules the code follows
-- **G402:** in Auto, collecting stops before the robot gets near the center line, so we never go onto the other alliance's side.
-- **G407 (4 balls at most):** in Auto, one pickup counts every ball the intake could reach, and it skips piles that could go over 4. There is no ball sensor, so check it with Test 09. In TeleOp, the drivers have to count.
+- **G402:** in Auto, every drive stays on our side of the center line.
+- **G407 (4 balls at most):** in Auto, it only collects what it has room for. With a ball sensor, the intake stops at 4. **Without one, the drivers have to count in TeleOp** (hold the left bumper at 4), and a stray ball can fool it in Auto.
+- **G304:** Auto starts touching the wall with exactly 4 POLLEN.
 - **G403:** the robot stops completely at the end of Auto.
-- **G417:** it only launches at the **upward** CELL. That's the only legal way to TIP the HIVE.
+- **G417:** it only launches at the **upward** CELL, and stops while the HIVE is tipping.
 - **R702 / R704:** it uses only the Limelight 3A camera, with no video streaming, and doesn't use FTC Dashboard (banned during matches).
 
 ---
@@ -373,4 +424,5 @@ Until then, use **Simple Auto - LEAVE only**.
 - The **pollen camera model, the pile-picking logic and the Limelight settings** come from [biobuzz-pollen-vision](https://github.com/SASApantheon5193/biobuzz-pollen-vision) by FTC Teams 5193 and 10653 (MIT License, see `LICENSE-pollen-vision`).
 - That model was trained on the Roboflow datasets *Biobuzz Pollen* (Junipers Workspace) and *FTC BIOBUZZ Grounded Game Pieces* (Calins Workspace), both CC BY 4.0.
 - The **launcher names and settings** match goBILDA's [StarterBot with Mecanum Wheels](https://www.gobilda.com/ftc-starterbot-with-mecanum-wheels-resource-guide-2026-2027/) example code.
+- **Facts and measurements** (no code) for the launcher and strategy came from the [goBILDA StarterBot guide](https://www.gobilda.com/ftc-starterbot-with-mecanum-wheels-resource-guide-2026-2027/), [Crossbotics' StarterBot notes](https://github.com/crossbotics/ftc-helper-lib/blob/main/docs/guides/starter-bots.md), [Team 38063](https://github.com/XrxcGH/FTC_2026_2027_Team38063), [biobuzz-shooter](https://github.com/kleongf/biobuzz-shooter), [biobuzz-robot-2026](https://github.com/LILRINO71/biobuzz-robot-2026) and [hive-shot-planner](https://github.com/Raptoria25068/hive-shot-planner).
 - The **project template** is the official [FtcRobotController](https://github.com/FIRST-Tech-Challenge/FtcRobotController) v12.0 (`README-FTC-SDK.md`).

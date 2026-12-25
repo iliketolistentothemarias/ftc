@@ -32,8 +32,8 @@ public class Test09CollectPollen extends RobotTest {
         if (pad.up()) count = Math.min(4, count + 1);
         if (pad.down()) count = Math.max(1, count - 1);
         if (pad.a()) {
-            // Pretend we are at the search spot, so the center line check has a position to work with.
-            robot.odometry.setPose(FieldPoses.POLLEN_SEARCH);
+            // Pretend we are in the LOADING ZONE, so the center line check has a position to work with.
+            robot.odometry.setPose(FieldPoses.PARK);
             auto.startClock();
             int got = auto.collectPollen(count, TIME_LIMIT_S);
             result = "Picked up at most " + got + ". " + auto.lastResult();

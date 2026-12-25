@@ -23,11 +23,10 @@ public class Launcher {
     private double targetRpm = 0;
     private boolean motorsCommanded = false;
 
-    // Burst state
-    private boolean bursting = false;
-    private double burstFeedNeeded = 0;
-    private double burstFeedDone = 0;
-    private final ElapsedTime loopTimer = new ElapsedTime();
+    // Counting balls
+    private int launched = 0;
+    private boolean fullSpeed = false;
+    private final ElapsedTime sinceFed = new ElapsedTime();
 
     public Launcher(HardwareMap map) {
         fly = Hw.tryGet(map, DcMotorEx.class, RobotConfig.FLYWHEEL);
@@ -62,6 +61,7 @@ public class Launcher {
     public void setRpm(double rpm) {
         if (rpm == targetRpm && motorsCommanded) return; // skip repeat commands: faster loops
         motorsCommanded = true;
+        if (rpm > targetRpm * 1.02) fullSpeed = false; // asked for more: being slower now is not a ball
         targetRpm = rpm;
         double ticksPerSec = rpm / 60.0 * RobotConfig.FLYWHEEL_TICKS_PER_REV;
         if (fly != null) fly.setVelocity(ticksPerSec);
@@ -69,7 +69,6 @@ public class Launcher {
     }
 
     public void stop() {
-        bursting = false;
         feedOff();
         if (targetRpm == 0 && motorsCommanded) return;
         motorsCommanded = true;
@@ -105,37 +104,23 @@ public class Launcher {
         feeder.setPower(power);
     }
 
-    // ---------------------------------------------------------------- automatic burst (AUTO)
-    /** Start launching `balls` balls. Keep calling updateBurst() until it returns true. */
-    public void startBurst(int balls) {
-        spinUp();
-        bursting = true;
-        burstFeedNeeded = balls * RobotConfig.FEED_SECONDS_PER_BALL;
-        burstFeedDone = 0;
-        loopTimer.reset();
-    }
+    // ---------------------------------------------------------------- counting balls
+    /** How many balls have gone through since the program started. Each one slows the wheel down for a moment. */
+    public int launched() { return launched; }
 
-    /** Feeds balls only while the flywheel is at speed. Returns true when the burst is finished. */
-    public boolean updateBurst(Intake intake) {
-        if (!bursting) return true;
-        double dt = loopTimer.seconds();
-        loopTimer.reset();
-        if (atSpeed()) {
-            feedOn();
-            intake.transfer();
-            burstFeedDone += dt;
-        } else {
-            feedOff();
-            intake.stop();
+    /** Called by Robot.update(), every loop. */
+    public void countBalls() {
+        if (fly == null || targetRpm <= 0) {
+            fullSpeed = false;
+            return;
         }
-        if (burstFeedDone >= burstFeedNeeded) {
-            bursting = false;
-            feedOff();
-            intake.stop();
-            return true;
+        if (feeding()) sinceFed.reset();
+        double rpm = getRpm();
+        if (rpm > targetRpm - RobotConfig.LAUNCH_RPM_TOLERANCE) {
+            fullSpeed = true;
+        } else if (fullSpeed && rpm < targetRpm * (1 - RobotConfig.LAUNCH_DIP) && sinceFed.seconds() < 0.3) {
+            launched++;
+            fullSpeed = false; // wait until it is back at speed before counting the next one
         }
-        return false;
     }
-
-    public boolean isBursting() { return bursting; }
 }

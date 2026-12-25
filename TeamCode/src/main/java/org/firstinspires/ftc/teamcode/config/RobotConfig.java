@@ -90,12 +90,12 @@ public final class RobotConfig {
     public static boolean REVERSE_FLYWHEEL = false;
     public static boolean REVERSE_FLYWHEEL_2 = true;
     public static double FLYWHEEL_TICKS_PER_REV = 28;
-    /** goBILDA example: 1250 ticks/s = 2678 rpm. TUNE: find the speed that lands in the CELL. */
+    /** goBILDA example: 1250 ticks/s = 2678 rpm. Used when you launch by hand. The autopilot picks its own speed. */
     public static double LAUNCH_RPM = 2678;
     /** The dashboard can't ask for more than this. */
     public static double LAUNCH_MAX_RPM = 5000;
-    /** goBILDA example feeds once above 1200 ticks/s (2571 rpm). */
-    public static double LAUNCH_RPM_TOLERANCE = 107;
+    /** "At speed" = within this many rpm. (goBILDA's example feeds once above 1200 of 1250 ticks/s = 107 rpm.) */
+    public static double LAUNCH_RPM_TOLERANCE = 80;
     /** Velocity PIDF for the launcher (goBILDA example values). */
     public static double FLY_P = 40, FLY_I = 0, FLY_D = 0, FLY_F = 12.5;
 
@@ -104,6 +104,35 @@ public final class RobotConfig {
     public static double FEEDER_POWER = 1.0;
     /** Feed time per ball (only counted while the launcher is up to speed). TUNE */
     public static double FEED_SECONDS_PER_BALL = 0.40;
+
+    // --- What the autopilot needs to know about the launcher (see brain/ShotPlanner) ---
+    /** The StarterBot throws balls out over its BACK. */
+    public static boolean LAUNCHES_BACKWARD = true;
+    /** MEASURE: how steeply the ball leaves, in degrees up from level. */
+    public static double LAUNCH_ANGLE_DEG = 60;
+    /** MEASURE: how high the ball is when it leaves, and how far from the robot's center. */
+    public static double LAUNCH_HEIGHT_IN = 13, LAUNCH_EXIT_FROM_CENTER_IN = 6;
+    public static double FLYWHEEL_DIAMETER_IN = 3.78;   // 96 mm
+    /**
+     * TUNE FIRST (Test 12): ball speed / wheel rim speed. One wheel against a hood gives about half.
+     * Shots too short? Lower it a little (the wheel then spins faster). Too long? Raise it.
+     */
+    public static double LAUNCH_SPEED_SHARE = 0.50;
+    /** Only launch when the chance of scoring is at least this (0..1). */
+    public static double LAUNCH_MIN_CHANCE = 0.60;
+    /** Don't launch while driving faster than this (in/s) or turning faster than this (deg/s). */
+    public static double LAUNCH_MAX_DRIVE_SPEED = 20, LAUNCH_MAX_TURN_SPEED = 40;
+    /** The wheel slows down by at least this much when a ball goes through. That is how balls are counted. */
+    public static double LAUNCH_DIP = 0.045;
+    /** Feeding this long without a ball going through means it is empty. */
+    public static double EMPTY_AFTER_SECONDS = 1.1;
+
+    /**
+     * Optional: a distance or REV color sensor inside the intake that every ball passes. With it the robot
+     * counts balls going in and stops the intake at 4 (G407). Without it the DRIVER has to count.
+     */
+    public static String BALL_SENSOR = "ballSensor";
+    public static double BALL_SENSOR_IN = 2.0;   // closer than this = a ball
 
     // =====================================================================
     // Limelight 3A
@@ -120,6 +149,18 @@ public final class RobotConfig {
     /** Spare pipeline slot for the dashboard's color picture. */
     public static int PIPELINE_COLOR = 9;
     public static double POLLEN_MIN_CONFIDENCE = 0.5;
+    /**
+     * WHERE THE CAMERA LOOKS. Out of the back and tilted up, like the launcher, it sees the HIVE's tags
+     * while aiming: best for the autopilot. (To chase POLLEN on the floor instead: front, not tilted.)
+     */
+    public static boolean CAMERA_FACES_BACK = true;
+    /** MEASURE: tilt up from level, height of the lens, and how far in FRONT of the robot's center it is. */
+    public static double CAMERA_TILT_DEG = 40, CAMERA_HEIGHT_IN = 14, CAMERA_FORWARD_IN = -4;
+    /**
+     * Let the tags correct the robot's position (odometry slowly drifts). Set true once CAMERA_TILT_DEG is
+     * right: Test 12 shows you the number. With a wrong tilt it makes things worse.
+     */
+    public static boolean CAMERA_CORRECTS_POSITION = false;
     /** If the camera is mounted upside down, set true (flips tx). */
     public static boolean CAMERA_UPSIDE_DOWN = false;
 
@@ -166,16 +207,22 @@ public final class RobotConfig {
     public static double HEADING_TOLERANCE_DEG = 2.0;
     /** It must stay on target this long, so it does not count a spot it is sliding through. */
     public static double SETTLE_SECONDS = 0.10;
-    /** Only launch when we are this close to the launch spot (and roughly facing the HIVE). */
-    public static double LAUNCH_SPOT_TOLERANCE_IN = 8.0;
-    public static double LAUNCH_HEADING_TOLERANCE_DEG = 8.0;
+
+    // Fast driving (brain/Navigator). Lower these if the wheels slip or it overshoots.
+    /** Real top speed, in/s. 312 rpm on 104 mm wheels is 67 on paper. */
+    public static double TOP_SPEED = 60;
+    public static double SPEED_UP = 150, SLOW_DOWN = 90;   // in/s per second
+    public static double FAST_TURN_KP = 2.6, FAST_TURN_KD = 0.12, FAST_TURN_MAX = 0.8;
+    /** Seconds with the intake in a FLOWER, or on the GARDEN balls. TUNE with Test 10. */
+    public static double FLOWER_SECONDS = 1.8, GARDEN_SECONDS = 0.8;
 
     // =====================================================================
     // Match rules (BIOBUZZ 2026-27)
     // =====================================================================
     public static double AUTO_SECONDS = 30.0;
-    /** Auto drops whatever it is doing at this time and drives to PARK (5 pts + SWARM RP). TUNE */
-    public static double AUTO_PARK_DEADLINE_S = 25.0;
+    public static double TELEOP_SECONDS = 120.0;
+    /** The robot leaves to PARK this many seconds earlier than the drive should need. */
+    public static double PARK_SPARE_SECONDS = 1.5;
     /** G407: never CONTROL more than 4 scoring elements. */
     public static int MAX_CONTROLLED = 4;
     /**

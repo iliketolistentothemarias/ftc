@@ -4,94 +4,115 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.auto.AutoActions;
-import org.firstinspires.ftc.teamcode.auto.AutoActions.Result;
 import org.firstinspires.ftc.teamcode.auto.AutoMenu;
-import org.firstinspires.ftc.teamcode.config.FieldPoses;
+import org.firstinspires.ftc.teamcode.brain.Autopilot;
+import org.firstinspires.ftc.teamcode.brain.Brain;
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.util.Alliance;
 import org.firstinspires.ftc.teamcode.util.Buttons;
-import org.firstinspires.ftc.teamcode.util.Pose2d;
 import org.firstinspires.ftc.teamcode.util.PoseStorage;
-import org.firstinspires.ftc.teamcode.vision.Vision;
 
 /**
- * BIOBUZZ 30-second AUTO. Read runAuto() from top to bottom: that is what the robot does.
+ * BIOBUZZ 30-second AUTO. There is no fixed list of moves: the robot DECIDES.
  *
- *   1. Drive off the wall to the launch spot (LEAVE).
- *   2. Launch the 4 pre-loaded POLLEN into our upward CELL.
- *   3. If there is a camera: collect up to 4 more POLLEN, come back and launch them. Repeat while there is time.
- *   4. PARK in our LOADING ZONE. At AUTO_PARK_DEADLINE_S it always drops everything and does this.
+ *   think  -> Brain picks the plan worth the most points in the time that is left
+ *   do     -> run only its first step (launch, collect or PARK)
+ *   repeat -> think again with what really happened
  *
- * The INIT choices are in AutoMenu. The individual moves are in AutoActions.
+ * It always leaves in time to PARK, measured from where it is. The INIT choices are in AutoMenu, the
+ * moves in AutoActions, the thinking in the brain folder.
  */
 public abstract class BioBuzzAuto extends LinearOpMode {
 
     protected abstract Alliance alliance();
 
     private static final int PRELOADED_BALLS = 4;
-    /** Do not start collecting after this time: collect + return + launch needs about 10 s. */
-    private static final double LAST_COLLECT_START_S = 14.0;
-    /** Head back to the launch spot by this time, however many balls we have. */
-    private static final double COLLECT_UNTIL_S = RobotConfig.AUTO_PARK_DEADLINE_S - 8.0;
-    private static final double DRIVE_TIMEOUT_S = 4.0;
 
     private Robot robot;
     private AutoActions auto;
+    private Autopilot pilot;
     private final AutoMenu menu = new AutoMenu();
-    private int ballsOnBoard = PRELOADED_BALLS;
+    private int onBoard = PRELOADED_BALLS;
+    /** A TIP (20 points) that may cost us PARK (5 points). */
+    private boolean goForTheTip = false;
 
     @Override
     public void runOpMode() {
         robot = new Robot(this);
-        auto = new AutoActions(this, robot, alliance());
-
+        pilot = new Autopilot(robot, alliance(), true, true); // does the slow math before START
         chooseOptions();
         if (opModeIsActive()) runAuto();
 
-        // G403: hold still between AUTO and TELEOP, and tell TELEOP where we ended up.
+        // G403: hold still between AUTO and TELEOP, and tell TELEOP what we know.
         robot.stopAll();
         robot.vision.stop();
-        PoseStorage.save(robot.pose(), alliance());
+        PoseStorage.save(robot.pose(), alliance(), pilot.hive.up(), pilot.hive.weight(), onBoard);
     }
 
     private void runAuto() {
-        Pose2d launchSpot = alliance().fromRed(FieldPoses.LAUNCH);
-        Pose2d searchSpot = alliance().fromRed(FieldPoses.POLLEN_SEARCH);
-        Pose2d parkSpot = alliance().fromRed(FieldPoses.PARK);
-
+        pilot.brain.mayPark = menu.park;
+        menu.applyTo(pilot.brain);
+        auto = new AutoActions(this, robot, alliance());
+        auto.use(pilot);
         auto.startClock();
-        if (menu.park) auto.stopAt(RobotConfig.AUTO_PARK_DEADLINE_S);
         auto.waitSeconds(menu.delaySeconds);
 
-        driveAndLaunch(launchSpot);
-
-        while (menu.collectMore && robot.vision.present() && ballsOnBoard == 0
-                && auto.seconds() < LAST_COLLECT_START_S) {
-            robot.launcher.stop(); // save battery
-            auto.driveTo("search spot", searchSpot, RobotConfig.MOVE_MAX_POWER, DRIVE_TIMEOUT_S);
-            ballsOnBoard = auto.collectPollen(RobotConfig.MAX_CONTROLLED, COLLECT_UNTIL_S);
-            if (ballsOnBoard == 0) break; // nothing there: go park
-            driveAndLaunch(launchSpot);
+        if (menu.park) auto.stopWhen(() -> !goForTheTip && lateForPark());
+        while (opModeIsActive()) {
+            if (robot.odometry.pinpoint != null && !robot.odometry.usingPinpoint()) {
+                // The pods failed. The wheels slip, so don't go near walls or FLOWERS: launch what we have and PARK.
+                for (Brain.Source s : pilot.brain.sources) s.balls = 0;
+            }
+            Brain.Step step = pilot.brain.decide(situation());
+            auto.note("Plan: " + pilot.brain.planText());
+            if (step.kind == Brain.Kind.PARK) break;
+            goForTheTip = !pilot.brain.leavesTimeToPark() || lateForPark();
+            if (step.kind == Brain.Kind.LAUNCH) launch(step);
+            else collect(step);
         }
 
+        pilot.spin = false;
         robot.launcher.stop();
         robot.intake.stop();
-        if (menu.park) {
-            auto.clearStopAt();
-            auto.driveTo("PARK", parkSpot, RobotConfig.MOVE_MAX_POWER, 30);
-        }
+        auto.stopWhen(() -> false);
+        if (menu.park) auto.fastDrive("PARK", pilot.brain.park(), 30);
     }
 
-    /** Drive to the launch spot, aim, and launch everything on board. Keeps the balls if it can't line up. */
-    private void driveAndLaunch(Pose2d launchSpot) {
-        robot.launcher.spinUp(); // gets up to speed while we drive
-        robot.vision.setMode(Vision.Mode.APRILTAG);
-        auto.driveTo("launch spot", launchSpot, RobotConfig.MOVE_MAX_POWER, DRIVE_TIMEOUT_S);
-        if (auto.aimAtHive(launchSpot) == Result.DONE) {
-            auto.launch(ballsOnBoard);
-            ballsOnBoard = 0;
-        }
+    private boolean lateForPark() { return secondsLeft() < pilot.brain.secondsToPark(robot.pose()); }
+
+    private void launch(Brain.Step step) {
+        int before = robot.launcher.launched();
+        auto.launchFrom(step.where, step.balls);
+        onBoard = Math.max(0, onBoard - (robot.launcher.launched() - before));
+        if (pilot.launcher.empty()) onBoard = 0; // it ran dry
+        // It should TIP now. Look if it really does before we leave: going to the wrong CELL costs much more.
+        if (pilot.hive.ballsToTip() == 0 && (onBoard > 0 || robot.vision.present())) auto.waitForTip();
     }
+
+    private void collect(Brain.Step step) {
+        step.source.balls = 0; // whatever happens, don't come back for it
+        int before = robot.intake.taken(), room = RobotConfig.MAX_CONTROLLED - onBoard;
+        auto.collectFrom(step.source, room);
+        if (robot.intake.counts()) onBoard += robot.intake.taken() - before; // really counted
+        else if (auto.collecting) onBoard += step.balls; // the safe side (G407), also when it was interrupted
+    }
+
+    private Brain.Situation situation() {
+        Brain.Situation now = new Brain.Situation();
+        now.pose = robot.pose();
+        now.secondsLeft = secondsLeft();
+        now.onBoard = onBoard;
+        now.up = pilot.hive.up();
+        now.cellWeight = pilot.hive.weight();
+        if (pilot.hive.ballsToTip() == 0) { // the TIP we just caused
+            now.up = now.up.other();
+            now.cellWeight = 0;
+            now.tipping = 1.5;
+        }
+        return now;
+    }
+
+    private double secondsLeft() { return RobotConfig.AUTO_SECONDS - auto.seconds(); }
 
     /** Runs during INIT, until START is pressed. */
     private void chooseOptions() {
@@ -101,11 +122,10 @@ public abstract class BioBuzzAuto extends LinearOpMode {
             menu.update(pad);
             robot.update();
             robot.odometry.setPose(alliance().fromRed(menu.start.redPose));
-            Vision.HiveTarget hive = robot.vision.updateHive(alliance());
 
             telemetry.addLine("=== BIOBUZZ AUTO - " + alliance() + " ===");
-            menu.show(telemetry, robot.vision.present());
-            telemetry.addData("Hive tags seen", hive == null ? "none" : hive.tagCount);
+            menu.show(telemetry);
+            telemetry.addData("Camera", robot.vision.present() ? "found" : "NOT FOUND (it will count balls instead)");
             telemetry.addLine("Robot must touch the wall and hold exactly 4 POLLEN.");
             robot.addTelemetry(telemetry);
             telemetry.update();

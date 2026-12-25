@@ -21,7 +21,7 @@ import java.util.Locale;
  *      the two numbers to copy into RobotConfig. (B stops it.)
  *   3. DISTANCE. Push it 48 in along a tape measure. It should read about 48.
  *   4. FIELD POSITIONS. In INIT, pick a start with the dpad and put the robot exactly there (RED side).
- *      Drive to each spot in FieldPoses.java and press A. Copy the numbers it shows.
+ *      Drive to the FLOWER, the GARDEN and PARK, press A and compare with FieldPoses.java.
  *
  * Drive with the sticks. Y = back to the start position. Recorded spots are also in the robot log.
  */
@@ -30,7 +30,7 @@ public class Test03Odometry extends RobotTest {
     private static final double SPIN_TURNS = 5;
     private static final double SPIN_POWER = 0.25;
 
-    private FieldPoses.Start start = FieldPoses.Start.HIVE_SIDE;
+    private FieldPoses.Start start = FieldPoses.Start.BY_OUR_CELL;
     private PodCalibrator spin;   // not null while spinning
     private String podResult = "";
     private final List<String> recorded = new ArrayList<>();

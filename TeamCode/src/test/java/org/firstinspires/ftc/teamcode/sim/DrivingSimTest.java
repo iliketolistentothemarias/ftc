@@ -14,16 +14,29 @@ import org.junit.Test;
 public class DrivingSimTest {
     private static final Pose2d START = new Pose2d(-48, -36, 0);
 
+    /** TELEOP starts with the autopilot on. X switches to driving by hand. */
+    private static void autopilotOff(SimDriverStation ds) throws Exception {
+        ds.opMode.gamepad1.x = true;
+        ds.run(0.2);
+        ds.opMode.gamepad1.x = false;
+        ds.run(0.2);
+    }
+
     /** Stick away from the driver must drive away from the driver, for both alliances. */
     @Test public void teleOpDrivesAwayFromTheDriver() throws Exception {
         for (Alliance alliance : Alliance.values()) {
             // The robot starts pointing away from its drivers, then turns 90 degrees.
             SimRobot robot = new SimRobot(alliance, Pose2d.ofRadians(0, 0, alliance.driverForwardHeading()));
+            robot.openFloor = true;
             SimDriverStation ds = new SimDriverStation(alliance == Alliance.RED ? new TeleOpRed() : new TeleOpBlue(),
                     robot.hardware(true, false, true));
             ds.init(1);
             robot.place(Pose2d.ofRadians(0, 0, alliance.driverForwardHeading()));
             ds.start();
+            autopilotOff(ds);
+            ds.opMode.gamepad1.back = true; // it does not stand on a start spot here: tell it "I point away from the driver"
+            ds.run(0.2);
+            ds.opMode.gamepad1.back = false;
             ds.opMode.gamepad1.y = true;  // switch to field-centric
             ds.run(0.2);
             ds.opMode.gamepad1.y = false;
@@ -45,6 +58,7 @@ public class DrivingSimTest {
     /** Test 04 must really end up back where it started. */
     @Test public void autoDrivingSquareComesBack() throws Exception {
         SimRobot robot = new SimRobot(Alliance.RED, START);
+        robot.openFloor = true;
         SimDriverStation ds = new SimDriverStation(new Test04AutoDriving(), robot.hardware(true, false, false));
         ds.init(1);
         ds.start();
@@ -67,6 +81,7 @@ public class DrivingSimTest {
         SimDriverStation ds = new SimDriverStation(new TeleOpRed(), robot.hardware(false, false, true));
         ds.init(1);
         ds.start();
+        autopilotOff(ds);
         float[][] sticks = {{-1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {-0.5f, 0.3f, -0.2f}, {0.8f, -0.9f, 0.7f}};
         for (float[] s : sticks) {
             for (boolean slow : new boolean[] {false, true}) {

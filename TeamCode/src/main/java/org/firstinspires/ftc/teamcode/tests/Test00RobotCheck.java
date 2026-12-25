@@ -10,7 +10,6 @@ import com.qualcomm.robotcore.hardware.HardwareDevice;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
-import org.firstinspires.ftc.teamcode.config.FieldPoses;
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.util.Hw;
 
@@ -48,7 +47,7 @@ public class Test00RobotCheck extends LinearOpMode {
             telemetry.addLine("--- Settings ---");
             report("Pod positions", RobotConfig.FORWARD_POD_LEFT_IN == 0 && RobotConfig.STRAFE_POD_FORWARD_IN == 0
                     ? "not measured yet (Test 03)" : null);
-            report("Field positions", FieldPoses.MEASURED ? null : "still placeholders (FieldPoses.java)");
+            report("Launcher", RobotConfig.LAUNCH_SPEED_SHARE == 0.50 ? "auto aim not tuned yet (Test 12)" : null);
 
             telemetry.addLine(problems == 0 ? "ALL GOOD" : problems + " thing(s) to look at");
             telemetry.update();

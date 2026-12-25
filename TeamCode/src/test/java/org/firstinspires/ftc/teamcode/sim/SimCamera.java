@@ -152,14 +152,14 @@ class SimCamera {
         List<double[]> balls;
         synchronized (r) { balls = new ArrayList<>(r.balls); }
         for (double[] ball : balls) thing(b, at, ball[0], ball[1], -6, 2, POLLEN);
-        thing(b, at, r.hive.x, r.hive.y, 14, 7, HIVE);
+        thing(b, at, r.hiveX, r.up * 16, 14, 7, HIVE);
         return b.array();
     }
 
     /** A round thing on the field: `up` inches above the camera, with this radius. */
     private static void thing(ByteBuffer b, Pose2d at, double fx, double fy, double up, double radius, int color) {
         double dx = fx - at.x, dy = fy - at.y, cos = Math.cos(at.heading), sin = Math.sin(at.heading);
-        double ahead = dx * cos + dy * sin - SimRobot.CAMERA_FORWARD, left = -dx * sin + dy * cos, zoom = W / 2.0;
+        double ahead = dx * cos + dy * sin - 6, left = -dx * sin + dy * cos, zoom = W / 2.0;
         if (ahead < 4) return;
         double cx = W / 2.0 - left / ahead * zoom, cy = H / 2.0 + up / ahead * zoom, size = radius / ahead * zoom;
         for (int row = (int) Math.max(0, cy - size); row < Math.min(H, cy + size); row++) {

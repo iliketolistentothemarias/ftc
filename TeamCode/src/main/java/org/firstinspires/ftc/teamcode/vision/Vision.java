@@ -37,6 +37,13 @@ public class Vision {
         HiveTarget(double tx, double ty, int tagCount) { this.tx = tx; this.ty = ty; this.tagCount = tagCount; }
     }
 
+    /** Our HIVE's tags in one picture. [0] = the CELL with our 4 lower tag numbers, [1] = the other CELL. */
+    public static class HiveView {
+        public final int[] count = new int[2];
+        /** Middle of the tags that were found, in degrees. */
+        public final double[] tx = new double[2], ty = new double[2];
+    }
+
     public Vision(HardwareMap map) {
         limelight = Hw.tryGet(map, Limelight3A.class, RobotConfig.LIMELIGHT);
         if (limelight != null) {
@@ -104,7 +111,8 @@ public class Vision {
     private LLResult fresh() {
         if (limelight == null || mode == null || color) return null;
         LLResult r = limelight.getLatestResult();
-        if (r == null || !r.isValid() || r.getStaleness() > 200) return null;
+        // isValid() only means "found something". A picture with nothing in it is also useful.
+        if (r == null || r.getStaleness() > 200) return null;
         int wanted = mode == Mode.POLLEN ? RobotConfig.PIPELINE_POLLEN : RobotConfig.PIPELINE_APRILTAG;
         if (r.getPipelineIndex() != wanted) return null;
         return r;
@@ -143,6 +151,20 @@ public class Vision {
      * CELL that is higher in the image (the upward-facing one, which is the one you launch into).
      */
     public HiveTarget updateHive(Alliance alliance) {
+        HiveView view = lookAtHive(alliance);
+        if (view == null) return null;
+        int best = -1;
+        for (int c = 0; c < 2; c++) {
+            if (view.count[c] > 0 && (best < 0 || view.ty[c] > view.ty[best])) best = c;
+        }
+        if (best < 0) return null;
+        HiveTarget hive = new HiveTarget(view.tx[best], view.ty[best], view.count[best]);
+        sees = "upward CELL " + side(hive.tx) + " (" + hive.tagCount + (hive.tagCount == 1 ? " tag)" : " tags)");
+        return hive;
+    }
+
+    /** All of our tags in the newest picture. Null when there is no picture (not the same as no tags!). */
+    public HiveView lookAtHive(Alliance alliance) {
         setMode(Mode.APRILTAG);
         LLResult r = fresh();
         sees = "no HIVE tags";
@@ -150,25 +172,23 @@ public class Vision {
         List<LLResultTypes.FiducialResult> tags = r.getFiducialResults();
         if (tags == null) tags = Collections.emptyList();
 
-        double[] sumTx = new double[2], sumTy = new double[2];
-        int[] count = new int[2];
+        HiveView view = new HiveView();
         for (LLResultTypes.FiducialResult t : tags) {
             int id = t.getFiducialId();
             if (!alliance.isOurHiveTag(id)) continue;
             int cell = alliance.cellOf(id);
-            sumTx[cell] += flip(t.getTargetXDegrees());
-            sumTy[cell] += t.getTargetYDegrees();
-            count[cell]++;
+            view.tx[cell] += flip(t.getTargetXDegrees());
+            view.ty[cell] += t.getTargetYDegrees();
+            view.count[cell]++;
         }
-        int best = -1;
+        int total = view.count[0] + view.count[1];
         for (int c = 0; c < 2; c++) {
-            if (count[c] == 0) continue;
-            if (best < 0 || sumTy[c] / count[c] > sumTy[best] / count[best]) best = c;
+            if (view.count[c] == 0) continue;
+            view.tx[c] /= view.count[c];
+            view.ty[c] /= view.count[c];
         }
-        if (best < 0) return null;
-        HiveTarget hive = new HiveTarget(sumTx[best] / count[best], sumTy[best] / count[best], count[best]);
-        sees = "upward CELL " + side(hive.tx) + " (" + hive.tagCount + (hive.tagCount == 1 ? " tag)" : " tags)");
-        return hive;
+        if (total > 0) sees = total + " tags of our HIVE";
+        return view;
     }
 
     public void stop() {

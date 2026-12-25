@@ -30,6 +30,8 @@ public class Robot {
     private final List<VoltageSensor> voltageSensors;
     private final ElapsedTime loopTimer = new ElapsedTime();
     private double loopMs = 0;
+    private Pose2d lastPose;
+    private double vx, vy, turnRate;
 
     /** In an OpMode: new Robot(this) */
     public Robot(OpMode opMode) {
@@ -56,10 +58,38 @@ public class Robot {
         odometry.update();
         loopMs = loopTimer.milliseconds();
         loopTimer.reset();
+        launcher.countBalls();
+        intake.countBalls();
+        measureSpeed(loopMs / 1000);
         Dashboard.record(this); // live data for the laptop
     }
 
     public Pose2d pose() { return odometry.getPose(); }
+
+    /** How fast the robot moves on the field, in/s, and turns, radians/s (counter-clockwise = +). */
+    public double vx() { return vx; }
+    public double vy() { return vy; }
+    public double turnRate() { return turnRate; }
+
+    /** Move our idea of the position a little (the camera knows better), without it looking like a jump. */
+    public void correctPosition(double dx, double dy) {
+        Pose2d p = pose();
+        odometry.setPose(Pose2d.ofRadians(p.x + dx, p.y + dy, p.heading));
+        if (lastPose != null) lastPose = Pose2d.ofRadians(lastPose.x + dx, lastPose.y + dy, lastPose.heading);
+    }
+
+    private void measureSpeed(double seconds) {
+        Pose2d now = pose();
+        boolean usable = lastPose != null && seconds > 0.001 && seconds < 0.5 && now.distanceTo(lastPose) < 10;
+        if (usable) { // smoothed a little, because one loop is a very short time
+            vx += 0.5 * ((now.x - lastPose.x) / seconds - vx);
+            vy += 0.5 * ((now.y - lastPose.y) / seconds - vy);
+            turnRate += 0.5 * (Pose2d.wrap(now.heading - lastPose.heading) / seconds - turnRate);
+        } else if (lastPose != null) {
+            vx = vy = turnRate = 0;
+        }
+        lastPose = now;
+    }
 
     public double loopMs() { return loopMs; }
 
