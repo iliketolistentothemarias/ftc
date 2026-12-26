@@ -426,3 +426,7 @@ Until then, use **Simple Auto - LEAVE only**.
 - The **launcher names and settings** match goBILDA's [StarterBot with Mecanum Wheels](https://www.gobilda.com/ftc-starterbot-with-mecanum-wheels-resource-guide-2026-2027/) example code.
 - **Facts and measurements** (no code) for the launcher and strategy came from the [goBILDA StarterBot guide](https://www.gobilda.com/ftc-starterbot-with-mecanum-wheels-resource-guide-2026-2027/), [Crossbotics' StarterBot notes](https://github.com/crossbotics/ftc-helper-lib/blob/main/docs/guides/starter-bots.md), [Team 38063](https://github.com/XrxcGH/FTC_2026_2027_Team38063), [biobuzz-shooter](https://github.com/kleongf/biobuzz-shooter), [biobuzz-robot-2026](https://github.com/LILRINO71/biobuzz-robot-2026) and [hive-shot-planner](https://github.com/Raptoria25068/hive-shot-planner).
 - The **project template** is the official [FtcRobotController](https://github.com/FIRST-Tech-Challenge/FtcRobotController) v12.0 (`README-FTC-SDK.md`).
+
+---
+
+Author: [Aarav Shah](https://github.com/aarav-shah2010) (`aarav-shah2010`)
